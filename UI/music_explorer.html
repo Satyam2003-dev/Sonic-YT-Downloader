@@ -1,0 +1,432 @@
+<!DOCTYPE html><html class="light" lang="en"><head>
+<meta charset="utf-8">
+<meta content="width=device-width, initial-scale=1.0" name="viewport">
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&amp;family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&amp;display=swap" rel="stylesheet">
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+        body {
+            background-color: #fcf8f8;
+            color: #1c1b1c;
+            overflow-x: hidden;
+        }
+        .neumorphic-convex {
+            box-shadow: -8px -8px 16px #FFFFFF, 8px 8px 16px #D1D9E6;
+        }
+        .neumorphic-concave {
+            box-shadow: inset 4px 4px 8px #D1D9E6, inset -4px -4px 8px #FFFFFF;
+        }
+        .neumorphic-convex-hover:hover {
+            box-shadow: -10px -10px 20px #FFFFFF, 10px 10px 20px #D1D9E6;
+            transform: translateY(-2px);
+            transition: all 0.3s ease;
+        }
+        .text-gradient {
+            background: linear-gradient(to right, #006875, #aa00a5);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #fcf8f8;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #D1D9E6;
+            border-radius: 10px;
+        }
+    </style>
+<script id="tailwind-config">
+        tailwind.config = {
+          darkMode: "class",
+          theme: {
+            extend: {
+              "colors": {
+                      "surface-variant": "#e5e2e1",
+                      "on-surface-variant": "#44474a",
+                      "surface-container-high": "#ebe7e7",
+                      "surface-bright": "#fcf8f8",
+                      "primary-fixed-dim": "#c4c7ca",
+                      "tertiary": "#aa00a5",
+                      "on-tertiary-fixed": "#390036",
+                      "on-primary-fixed": "#191c1e",
+                      "primary": "#5c5f61",
+                      "error": "#ba1a1a",
+                      "tertiary-fixed": "#ffd7f4",
+                      "secondary": "#006875",
+                      "on-primary-fixed-variant": "#44474a",
+                      "on-secondary": "#ffffff",
+                      "surface-dim": "#dcd9d9",
+                      "tertiary-fixed-dim": "#ffabf0",
+                      "primary-fixed": "#e0e3e6",
+                      "surface-container-highest": "#e5e2e1",
+                      "outline-variant": "#c4c7c9",
+                      "on-primary": "#ffffff",
+                      "secondary-fixed-dim": "#00daf3",
+                      "on-error": "#ffffff",
+                      "tertiary-container": "#ffedf7",
+                      "inverse-surface": "#313030",
+                      "secondary-container": "#00e3fd",
+                      "background": "#fcf8f8",
+                      "outline": "#74777a",
+                      "surface-container": "#f1eded",
+                      "surface-tint": "#5c5f61",
+                      "surface-container-low": "#f6f3f2",
+                      "on-primary-container": "#6b6e71",
+                      "on-secondary-fixed": "#001f24",
+                      "surface-container-lowest": "#ffffff",
+                      "inverse-on-surface": "#f3f0ef",
+                      "on-tertiary-container": "#c400be",
+                      "secondary-fixed": "#9cf0ff",
+                      "error-container": "#ffdad6",
+                      "on-error-container": "#93000a",
+                      "on-secondary-fixed-variant": "#004f58",
+                      "on-tertiary": "#ffffff",
+                      "surface": "#fcf8f8",
+                      "on-background": "#1c1b1c",
+                      "on-surface": "#1c1b1c",
+                      "on-tertiary-fixed-variant": "#82007e",
+                      "inverse-primary": "#c4c7ca",
+                      "primary-container": "#f0f2f5",
+                      "on-secondary-container": "#00616d"
+              },
+              "borderRadius": {
+                      "DEFAULT": "0.25rem",
+                      "lg": "0.5rem",
+                      "xl": "0.75rem",
+                      "full": "9999px"
+              },
+              "spacing": {
+                      "gutter": "24px",
+                      "md": "24px",
+                      "margin": "32px",
+                      "lg": "48px",
+                      "sm": "12px",
+                      "xl": "80px",
+                      "base": "8px",
+                      "xs": "4px"
+              },
+              "fontFamily": {
+                      "headline-lg": ["Inter"],
+                      "headline-xl": ["Inter"],
+                      "body-lg": ["Inter"],
+                      "label-sm": ["Inter"],
+                      "body-md": ["Inter"],
+                      "headline-md": ["Inter"],
+                      "label-bold": ["Inter"],
+                      "headline-lg-mobile": ["Inter"]
+              },
+              "fontSize": {
+                      "headline-lg": ["32px", {"lineHeight": "1.2", "letterSpacing": "-0.02em", "fontWeight": "700"}],
+                      "headline-xl": ["48px", {"lineHeight": "1.1", "letterSpacing": "-0.04em", "fontWeight": "800"}],
+                      "body-lg": ["18px", {"lineHeight": "1.6", "fontWeight": "400"}],
+                      "label-sm": ["12px", {"lineHeight": "1.2", "fontWeight": "500"}],
+                      "body-md": ["16px", {"lineHeight": "1.5", "fontWeight": "400"}],
+                      "headline-md": ["24px", {"lineHeight": "1.3", "fontWeight": "700"}],
+                      "label-bold": ["14px", {"lineHeight": "1.2", "letterSpacing": "0.02em", "fontWeight": "600"}],
+                      "headline-lg-mobile": ["28px", {"lineHeight": "1.2", "fontWeight": "700"}]
+              }
+            },
+          },
+        }
+      </script>
+<style>
+@keyframes gradient-x {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+.animate-gradient-x {
+  background-size: 200% 200%;
+  animation: gradient-x 5s ease infinite;
+}
+</style></head>
+<body class="bg-background min-h-screen">
+<div class="flex min-h-screen">
+<!-- Side Navigation Bar -->
+<aside class="hidden md:flex flex-col p-md h-screen w-64 bg-background shadow-[-8px_-8px_16px_#FFFFFF,8px_8px_16px_#D1D9E6] z-40 sticky top-0">
+<div class="mb-xl px-2">
+<h1 class="font-headline-md text-headline-md font-bold text-tertiary">YT-Sonic</h1>
+<p class="font-label-sm text-label-sm text-on-surface-variant">YT-Downloader</p>
+</div>
+<nav class="flex-1 space-y-4">
+<a class="flex items-center gap-3 p-4 transition-all duration-300 text-secondary font-label-bold bg-background shadow-[inset_4px_4px_8px_#D1D9E6,inset_-4px_-4px_8px_#FFFFFF] rounded-xl" href="#">
+<span class="material-symbols-outlined">download</span>
+                    Downloader
+                </a>
+<a class="flex items-center gap-3 p-4 transition-all duration-300 text-on-surface-variant font-body-md hover:shadow-[-4px_-4px_8px_#FFFFFF,4px_4px_8px_#D1D9E6] rounded-xl" href="#">
+<span class="material-symbols-outlined">list_alt</span>
+                    Queue
+                </a>
+<a class="flex items-center gap-3 p-4 transition-all duration-300 text-on-surface-variant font-body-md hover:shadow-[-4px_-4px_8px_#FFFFFF,4px_4px_8px_#D1D9E6] rounded-xl" href="#">
+<span class="material-symbols-outlined">library_music</span>
+                    Music Library
+                </a>
+</nav>
+<div class="mt-auto pt-md">
+<button class="w-full py-4 px-6 neumorphic-convex rounded-xl font-label-bold text-secondary transition-transform active:scale-95">
+                    Upgrade to Pro
+                </button>
+<div class="mt-8 flex items-center gap-3 p-2">
+<div class="w-10 h-10 rounded-full neumorphic-convex overflow-hidden border-2 border-white">
+<img alt="User Profile" class="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAHC0PISGNyycjOmnltWgsJZfn6sLKRRj0CYpBYlTzwIEzhA34LKjcQXQsibqpdIot6YZw60ov0otj0up2vVnrD_wVL-NNTw3cULcPjAU9SW0sl_iIyxcjw0Wn5fvlXjzsj9EY7oo3S3_XzKh0HTWn0aR8JvL6vo0b4jLqk49kOJsRpQqMQbP7eSxOoTuE3OnAqDdW3BKP7-iuzrU4A2t-9sDM-K8Y7M8Ij_0_a8CFo2fPBDRtvjG5poF6Kg0PNlpYDmO7qy7TPxA15">
+</div>
+<div class="overflow-hidden">
+<p class="font-label-bold text-on-surface truncate">Alex Rivera</p>
+<p class="text-[10px] text-on-surface-variant uppercase tracking-widest">Free Member</p>
+</div>
+</div>
+</div>
+</aside>
+<!-- Main Content Area -->
+<main class="flex-1 flex flex-col min-w-0 pb-32">
+<!-- Top App Bar -->
+<header class="flex items-center justify-between px-margin w-full h-16 bg-background sticky top-0 z-30">
+<div class="md:hidden">
+<h2 class="font-headline-md text-headline-md font-black text-transparent bg-clip-text bg-gradient-to-r from-secondary to-tertiary">YT-Sonic</h2>
+</div>
+<div class="flex-1 max-w-xl mx-gutter md:ml-0">
+<div class="neumorphic-concave rounded-full px-6 py-2 flex items-center gap-3 border-2 border-transparent focus-within:border-secondary transition-all">
+<span class="material-symbols-outlined text-outline">search</span>
+<input class="bg-transparent border-none focus:ring-0 w-full font-body-md text-on-surface" placeholder="Search for artists, albums, or tracks..." type="text">
+</div>
+</div>
+<div class="flex items-center gap-4">
+<button class="material-symbols-outlined p-2 neumorphic-convex rounded-full text-on-surface-variant hover:opacity-80 transition-all">settings</button>
+<button class="material-symbols-outlined p-2 neumorphic-convex rounded-full text-on-surface-variant hover:opacity-80 transition-all">account_circle</button>
+</div>
+</header>
+<div class="p-margin">
+<!-- Headline -->
+<h1 class="font-headline-xl text-headline-xl mb-lg font-black text-transparent bg-clip-text bg-gradient-to-r from-[#FF0080] via-[#7928CA] to-[#00DFD8] animate-gradient-x shadow-sm" style="opacity: 0;">Music Explorer</h1>
+<div class="grid grid-cols-1 xl:grid-cols-12 gap-lg">
+<!-- Main Feed -->
+<div class="xl:col-span-8 space-y-lg">
+<!-- Trending Section (Bento Style) -->
+<section>
+<div class="flex items-center justify-between mb-md">
+<h3 class="font-headline-md text-headline-md text-on-surface flex items-center gap-2">
+<span class="material-symbols-outlined text-tertiary">trending_up</span>
+                                    Trending Hits
+                                </h3>
+<button class="font-label-bold text-secondary hover:underline underline-offset-4">View All</button>
+</div>
+<div class="grid grid-cols-2 lg:grid-cols-3 gap-md">
+<!-- Trending Card 1 -->
+<div class="group neumorphic-convex rounded-3xl p-4 transition-all duration-500 hover:scale-[1.02] cursor-pointer">
+<div class="relative aspect-square rounded-2xl overflow-hidden mb-4 shadow-inner">
+<img alt="Trending album art" class="w-full h-full object-cover" data-alt="A professional studio-quality album cover featuring abstract floating spheres of liquid metal in electric blue and magenta. The lighting is dramatic and moody, reflecting neon hues off the metallic surfaces. The composition is modern and minimalist, embodying a futuristic synth-pop aesthetic with high contrast." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBDIW1jYDN6Cqo_GgjIgs5Uywk92NA9Y8ukh-zYV-vDyDWlfQf-yCqsFRA5RlI-1EojRkcvvub-yONwGQ4Se_CoHMIWvp6pcCIVuGraWw8zsAovSGs0312zPpbil1UzG9YpPcGRnbWzRmYBziVbOl31AN0b2Sn31nDflcJi18xsCggZxJfihZsCmcfzMI8kflGuVuXrgojO4nSpj2lMeh4IMT9WN3YcU0ZylroYgUpgqLp5dksvDb91Wimc6Be-Nc7gSRwihT-EfoLh">
+<div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+<span class="material-symbols-outlined text-white text-5xl" style="font-variation-settings: 'FILL' 1;">play_circle</span>
+</div>
+</div>
+<h4 class="font-headline-md text-lg truncate text-on-surface">Neon Horizon</h4>
+<p class="font-body-md text-sm text-on-surface-variant">Vaporwaves</p>
+</div>
+<!-- Trending Card 2 -->
+<div class="group neumorphic-convex rounded-3xl p-4 transition-all duration-500 hover:scale-[1.02] cursor-pointer">
+<div class="relative aspect-square rounded-2xl overflow-hidden mb-4 shadow-inner">
+<img alt="Trending album art" class="w-full h-full object-cover" data-alt="An artistic high-fashion album cover depicting a silhouette of a dancer against a backdrop of swirling gold and deep violet dust particles. The lighting is ethereal, casting soft glows and sharp glints. The overall mood is sophisticated, energetic, and luxurious, using a palette of regal purples and golds." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCtGOt1Qzv5-jrqkr9Zvlfaf7K0eoV8tR08cAqRue_8yFoSvXKywGQGmOUWcS4Ppl4nSSF23Xy3eman2XEUXW9iJ1idaBKbk38NLoVbxjcRCW4d038Afuv3ZujsvO8q2rRxpxIBP4xhsuBmEeOTGvCiwNUGV0MXWQF1UAxSgkjfmvB90oXIzuIUSg62gOaVp13VSCxP6ejJyidCyAhC4dWewCDZUJJcua6v35aCsZUyY5f4hbe5i2r9-K4_7ALVL6E9W59gmaMEPtvo">
+<div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+<span class="material-symbols-outlined text-white text-5xl" style="font-variation-settings: 'FILL' 1;">play_circle</span>
+</div>
+</div>
+<h4 class="font-headline-md text-lg truncate text-on-surface">Stardust Rhythm</h4>
+<p class="font-body-md text-sm text-on-surface-variant">Celestial</p>
+</div>
+<!-- Trending Card 3 (Featured/Large) -->
+<div class="group neumorphic-convex rounded-3xl p-4 transition-all duration-500 hover:scale-[1.02] cursor-pointer hidden lg:block">
+<div class="relative aspect-square rounded-2xl overflow-hidden mb-4 shadow-inner">
+<img alt="Trending album art" class="w-full h-full object-cover" data-alt="A minimalist and clean album cover showcasing a single geometric architectural structure against a clear, high-key white sky. The structure features sharp shadows and clean lines in soft pastel blues and warm grays. The mood is calm, modern, and spacious, emphasizing a bright light-mode aesthetic with pristine clarity." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDmDRM2i6ryRnq1QocLd0rBQmuYuqNjy4_Coa5H68iJ25cUoW8qhTobuTy2T6tvkzmnXmP7_FeKE1SCSdnCilX2V8i-8WbjNxfNifaVXXYWniNkgpaBdgVTGuugKTQNhYXhQu7JI2kzqiztvxHP-AnlEcvH5-xroYtZbChkrp95SU-SS1YH6pzvJsJVGBPDK_76BnjpZQ7Qwq7U06VmyOknR0RzyDztFS3QHjpP9_nlaJTwJ3QxjpK2bWJt_Lma4uaUXAS-XMs1aNvc">
+<div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+<span class="material-symbols-outlined text-white text-5xl" style="font-variation-settings: 'FILL' 1;">play_circle</span>
+</div>
+</div>
+<h4 class="font-headline-md text-lg truncate text-on-surface">Silent Structures</h4>
+<p class="font-body-md text-sm text-on-surface-variant">Ambient Labs</p>
+</div>
+</div>
+</section>
+<!-- Recently Added List -->
+<section>
+<h3 class="font-headline-md text-headline-md text-on-surface mb-md flex items-center gap-2">
+<span class="material-symbols-outlined text-secondary">history</span>
+                                Recently Added
+                            </h3>
+<div class="space-y-4">
+<!-- Track Item 1 -->
+<div class="flex items-center gap-4 p-4 neumorphic-convex rounded-2xl group cursor-pointer hover:bg-surface-container-low transition-colors">
+<div class="w-12 h-12 rounded-lg neumorphic-concave overflow-hidden shrink-0">
+<img alt="Track icon" class="w-full h-full object-cover" data-alt="A macro photograph of a vintage vinyl record player needle resting on a spinning record. The colors are warm and nostalgic with soft oranges and deep browns. The lighting is intimate and focused, creating a cozy and high-fidelity atmosphere. The style is detailed and cinematic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDyBDjK-mYvmQx6HKs6IbR6jOp1nUyWx7SZ_Vw6ibID52JxP74xQyxhNJlAZPbYMoxp_EPddFKbE0th5nKjdarCSph6viMlj2KpMl-7Qk88uD4wmAfEiNWbweA_yZ5zFf2xj6GwNTb7yvOqkXoOdp-LUaR5LEzVS9FKWno3SEDn2D6lLjZeq7iL3R793UiFHSk8K6iRUIVffVn4pfdh4zFp3qmonGZsC18L3s2XALK5tJ_qmXnU4VTfz1xGFeA2j1N4AJBJkIAG8GIQ">
+</div>
+<div class="flex-1 min-w-0">
+<p class="font-label-bold text-on-surface truncate">Late Night Echoes</p>
+<p class="font-label-sm text-on-surface-variant truncate">The Midnight Club</p>
+</div>
+<div class="hidden sm:block text-on-surface-variant font-label-sm px-4">03:45</div>
+<button class="material-symbols-outlined text-outline hover:text-tertiary transition-colors">favorite</button>
+<button class="material-symbols-outlined text-outline hover:text-secondary transition-colors">more_vert</button>
+</div>
+<!-- Track Item 2 -->
+<div class="flex items-center gap-4 p-4 neumorphic-convex rounded-2xl group cursor-pointer hover:bg-surface-container-low transition-colors">
+<div class="w-12 h-12 rounded-lg neumorphic-concave overflow-hidden shrink-0">
+<img alt="Track icon" class="w-full h-full object-cover" data-alt="An abstract visualization of sound waves rendered in vibrant neon blue and lime green glowing lines. The background is a dark, soft charcoal grey. The lighting is electric and energetic, simulating a high-tech audio interface. The mood is modern, rhythmic, and digitally optimized." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBdr4mz2wEOXH8RP7tTbbB5oTIABs7xptSU5wDjlJCUNg8OO7l8N0sOmFE2ezTFT2SyBwiWPPmi9ZpHXrsvqo0Diwmu-Bz796BETkhEtUGgYoK_T7wJoWVjT6RYMKymUkdC0dNoU8wQZlt8nMqXbS0VvKD31UF5MI0uFty5dlghHoi-95Bfm3zdS_UWCVy03saJ3zSY7gEkNVQwBW10CCUt4w3cUUvcKE9i3L2DIJtIiczjLoXhrTS6e9mPq8amhavUE-fwGnBGijhE">
+</div>
+<div class="flex-1 min-w-0">
+<p class="font-label-bold text-on-surface truncate">Digital Heartbeat</p>
+<p class="font-label-sm text-on-surface-variant truncate">Pulse Generator</p>
+</div>
+<div class="hidden sm:block text-on-surface-variant font-label-sm px-4">04:12</div>
+<button class="material-symbols-outlined text-outline hover:text-tertiary transition-colors">favorite</button>
+<button class="material-symbols-outlined text-outline hover:text-secondary transition-colors">more_vert</button>
+</div>
+<!-- Track Item 3 -->
+<div class="flex items-center gap-4 p-4 neumorphic-convex rounded-2xl group cursor-pointer hover:bg-surface-container-low transition-colors">
+<div class="w-12 h-12 rounded-lg neumorphic-concave overflow-hidden shrink-0">
+<img alt="Track icon" class="w-full h-full object-cover" data-alt="A sun-drenched coastal landscape with soft turquoise waters and white sand, captured through a soft-focus lens. The colors are bright and airy with high-key lighting. The overall mood is peaceful and relaxing, perfect for a chill-out music album. The aesthetic is summery and refreshing." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBAJN8vwB6OHn78KeTFqSp8ruJD3uBJ8z-fg21AWecsxAi3ganKz8z07enVrUlt8oTU3DQRrqClsMVGh0wErFcXoL4KKQdHb41UQCERfWtcYJIpa9ZAdzfaYCw9McYNR2kGvFk5qo35EVYQ5z835-CGUxdIwkI2j7KqJs_e8aB6tk5p0o97vrVLMqG061fXpzidt0R5bdZ0NGfvimFlAtrRx8WFL-DmddKQe27pfNwWHQM1rmMrGgu2RCoKSEGuAlq7jLc-eaHbbASQ">
+</div>
+<div class="flex-1 min-w-0">
+<p class="font-label-bold text-on-surface truncate">Summer Drift</p>
+<p class="font-label-sm text-on-surface-variant truncate">Coastline Dreams</p>
+</div>
+<div class="hidden sm:block text-on-surface-variant font-label-sm px-4">02:58</div>
+<button class="material-symbols-outlined text-outline hover:text-tertiary transition-colors">favorite</button>
+<button class="material-symbols-outlined text-outline hover:text-secondary transition-colors">more_vert</button>
+</div>
+</div>
+</section>
+</div>
+<!-- Sidebar Sidebar Recommendations -->
+<aside class="xl:col-span-4 space-y-lg">
+<div class="neumorphic-convex rounded-3xl p-6 sticky top-24">
+<h3 class="font-headline-md text-on-surface mb-md flex items-center gap-2">
+<span class="material-symbols-outlined text-tertiary">auto_awesome</span>
+                                You Might Like
+                            </h3>
+<div class="space-y-6">
+<!-- Rec Item 1 -->
+<div class="flex items-center gap-4">
+<div class="w-16 h-16 rounded-full neumorphic-convex p-1 border border-white">
+<img alt="Artist profile" class="w-full h-full object-cover rounded-full" data-alt="A portrait of a soulful female singer with dramatic lighting casting half of her face in warm golden shadows. The background is a soft, dark blur. The mood is emotional and intimate, emphasizing vocal clarity and depth. The style is classic and high-contrast photography." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAZ2uJLrt0Kii1b8yqPv4hyy-dZhnELcDQ3ccmREFIPww9yxGoe6X4GcPDSnB-j18NdD7AQr3RpvGkdR5-oTgn4CTfi2eYnY1mWH45O2BuUDtT9fpDRe75VUyF0ZX5-PvJKbKR4-GgGX-85n3PdT53ry_9Zoo08FKVDD5TPL04SKOmb9skIz8epBN9eO1qKN4UN6TiS8DNHLWGHzLWrowzTT4tWodvlfda2hKJV9aoi7BCRqOKQAnT9hIQuL2AFzGfe7Pg7783_BkYe">
+</div>
+<div>
+<p class="font-label-bold text-on-surface">Luna Mar</p>
+<p class="font-label-sm text-on-surface-variant">1.2M Monthly Listeners</p>
+<button class="mt-2 px-4 py-1.5 neumorphic-concave rounded-full text-xs font-label-bold text-secondary uppercase tracking-wider">Follow</button>
+</div>
+</div>
+<!-- Rec Item 2 -->
+<div class="flex items-center gap-4">
+<div class="w-16 h-16 rounded-full neumorphic-convex p-1 border border-white">
+<img alt="Artist profile" class="w-full h-full object-cover rounded-full" data-alt="A stylized digital illustration of a male artist wearing neon-lit glasses, reflecting a vibrant city skyline. The color palette is dominated by deep violets and electric pinks. The style is modern cyber-punk with a clean, high-tech finish. The mood is energetic and urban." src="https://lh3.googleusercontent.com/aida-public/AB6AXuD73txVRmMnyxCFGsKgplyz_LPwecI223wVOUNOmPmGs8XUrgCcLcsFXNg-IY50PaOLyFRGz9C51O5stCXOpL-sPoZwdPof4u6VXfzHKCbfMF3UI8ZXd2TYElDsA6fynlxoQm6uzsKXmgSF5zXF68g5pu-I3mdbGzj5pxUp1J4WT106zM0ZauUDnp_4YJcCeIeJuIWPQT1BNpWzUf4R2RV-OtHCrsj-TTLXROkjdKLZ2IPBJWYZNBbEKIhbTgKlpbF68DSDbzEQE2Sc">
+</div>
+<div>
+<p class="font-label-bold text-on-surface">The Synth King</p>
+<p class="font-label-sm text-on-surface-variant">850K Monthly Listeners</p>
+<button class="mt-2 px-4 py-1.5 neumorphic-concave rounded-full text-xs font-label-bold text-secondary uppercase tracking-wider">Follow</button>
+</div>
+</div>
+</div>
+<div class="mt-lg pt-lg border-t border-surface-variant">
+<h4 class="font-label-bold text-on-surface mb-md">Quick Tags</h4>
+<div class="flex flex-wrap gap-2">
+<span class="px-4 py-2 neumorphic-convex rounded-full text-xs font-medium text-on-surface-variant cursor-pointer hover:text-tertiary transition-colors">Synthwave</span>
+<span class="px-4 py-2 neumorphic-concave rounded-full text-xs font-medium text-tertiary cursor-pointer">Lofi Chill</span>
+<span class="px-4 py-2 neumorphic-convex rounded-full text-xs font-medium text-on-surface-variant cursor-pointer hover:text-tertiary transition-colors">Future Bass</span>
+<span class="px-4 py-2 neumorphic-convex rounded-full text-xs font-medium text-on-surface-variant cursor-pointer hover:text-tertiary transition-colors">Minimalist</span>
+<span class="px-4 py-2 neumorphic-convex rounded-full text-xs font-medium text-on-surface-variant cursor-pointer hover:text-tertiary transition-colors">Indie Folk</span>
+</div>
+</div>
+</div>
+</aside>
+</div>
+</div>
+</main>
+</div>
+<!-- Persistent Bottom Player Bar -->
+<footer class="fixed bottom-0 left-0 w-full z-50 h-24 bg-background shadow-[0px_-8px_16px_#D1D9E6] flex flex-col md:flex-row items-center justify-between px-md pb-safe">
+<!-- Now Playing -->
+<div class="hidden md:flex items-center gap-4 w-1/4">
+<div class="w-14 h-14 rounded-xl neumorphic-convex p-1 border border-white shrink-0 overflow-hidden">
+<img alt="Now playing art" class="w-full h-full object-cover rounded-lg" data-alt="A sleek, professional album art placeholder showing abstract fluid shapes in electric teal and deep magenta. High contrast lighting with soft shadow depth." id="current-art" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDxEm7AQ6DoGzzHgv2tB0JNC_zVGm0TuCFf4McuXwYeVftoSNvQlIPG8OQE4qDOTsXpIivcGCRzl02nl2-ycqgbHfnaUv9mFX9-3LpWdaCFqvOxZ3qZZrhsUzJp2RQTU-Iu5YBaX0PUtNwPwkSHZ_7wlb9LDRFN9-nz496GpGpcs0Nt-xEcrOnW-GZCWQIjClElYE2_-3hMl-xTvmlGO8Gz_yAe9MWSpN77FIu4urKL6-Jf0KUFKufQ4p-yYxoqptae5fBfe__uKiJr">
+</div>
+<div class="min-w-0">
+<p class="font-label-bold text-on-surface truncate" id="current-title">Neon Horizon</p>
+<p class="font-label-sm text-on-surface-variant truncate" id="current-artist">Vaporwaves</p>
+</div>
+<button class="material-symbols-outlined text-tertiary transition-transform active:scale-75 ml-2" style="font-variation-settings: 'FILL' 1;">favorite</button>
+</div>
+<!-- Controls -->
+<div class="flex-1 w-full max-w-2xl flex flex-col items-center justify-center gap-2">
+<div class="flex items-center gap-8">
+<button class="material-symbols-outlined text-on-surface-variant hover:text-primary transition-all p-2">shuffle</button>
+<button class="material-symbols-outlined text-on-surface-variant hover:text-primary transition-all p-2 text-3xl">skip_previous</button>
+<button class="w-14 h-14 neumorphic-convex rounded-full flex items-center justify-center text-secondary active:scale-95 transition-transform" id="play-pause">
+<span class="material-symbols-outlined text-4xl" style="font-variation-settings: 'FILL' 1;">play_circle</span>
+</button>
+<button class="material-symbols-outlined text-on-surface-variant hover:text-primary transition-all p-2 text-3xl">skip_next</button>
+<button class="material-symbols-outlined text-on-surface-variant hover:text-primary transition-all p-2">repeat</button>
+</div>
+<div class="w-full flex items-center gap-4 px-4">
+<span class="text-[10px] font-medium text-on-surface-variant w-8">1:24</span>
+<div class="flex-1 h-3 neumorphic-concave rounded-full relative overflow-hidden">
+<div class="absolute top-0 left-0 h-full w-1/3 bg-gradient-to-r from-secondary to-tertiary rounded-full shadow-[0_0_8px_rgba(0,104,117,0.4)]"></div>
+</div>
+<span class="text-[10px] font-medium text-on-surface-variant w-8">3:45</span>
+</div>
+</div>
+<!-- Volume & Extras -->
+<div class="hidden md:flex items-center justify-end gap-6 w-1/4">
+<button class="material-symbols-outlined text-on-surface-variant hover:text-primary transition-all">queue_music</button>
+<div class="flex items-center gap-3 w-32">
+<span class="material-symbols-outlined text-on-surface-variant text-xl">volume_up</span>
+<div class="flex-1 h-2 neumorphic-concave rounded-full">
+<div class="h-full w-[70%] bg-secondary rounded-full"></div>
+</div>
+</div>
+<button class="material-symbols-outlined text-on-surface-variant hover:text-primary transition-all">fullscreen</button>
+</div>
+</footer>
+<!-- Mobile FAB for Quick Download (Contextual) -->
+<button class="md:hidden fixed bottom-28 right-6 w-16 h-16 rounded-full bg-gradient-to-br from-[#006875] to-[#aa00a5] text-white flex items-center justify-center shadow-2xl z-50 transition-transform active:scale-90">
+<span class="material-symbols-outlined text-3xl">download</span>
+</button>
+<script>
+        // Simple micro-interaction for play button
+        const playBtn = document.getElementById('play-pause');
+        let isPlaying = false;
+
+        playBtn.addEventListener('click', () => {
+            isPlaying = !isPlaying;
+            const icon = playBtn.querySelector('.material-symbols-outlined');
+            
+            if (isPlaying) {
+                playBtn.classList.remove('neumorphic-convex');
+                playBtn.classList.add('neumorphic-concave');
+                icon.innerText = 'pause_circle';
+            } else {
+                playBtn.classList.remove('neumorphic-concave');
+                playBtn.classList.add('neumorphic-convex');
+                icon.innerText = 'play_circle';
+            }
+        });
+
+        // Toggle favorite button
+        document.querySelectorAll('button.material-symbols-outlined').forEach(btn => {
+            if(btn.innerText === 'favorite') {
+                btn.addEventListener('click', function() {
+                    const isFilled = this.style.fontVariationSettings.includes("'FILL' 1");
+                    this.style.fontVariationSettings = isFilled ? "'FILL' 0" : "'FILL' 1";
+                    this.classList.toggle('text-tertiary', !isFilled);
+                    this.classList.toggle('text-outline', isFilled);
+                });
+            }
+        });
+    </script>
+
+
+</body></html>

@@ -1,0 +1,74 @@
+# ──────────────────────────────────────────────
+#  YT-Sonic — .gitignore
+# ──────────────────────────────────────────────
+
+# Dependencies (restored via npm install)
+node_modules/
+
+# Environment variables — copy .env.example → .env to configure
+# server/.env
+# .env
+# .env.*
+# !.env.example
+
+# ── Runtime-generated binaries ─────────────────
+# These are auto-copied from npm packages (ffmpeg-static, ffprobe-static)
+# or auto-downloaded from GitHub (yt-dlp-wrap) on first npm run dev
+client/bin/ffmpeg
+# client/bin/ffmpeg.exe
+client/bin/ffprobe
+# client/bin/ffprobe.exe
+client/bin/ffplay
+# client/bin/ffplay.exe
+client/bin/yt-dlp
+# client/bin/yt-dlp.exe
+
+# ── Runtime data (created automatically) ───────
+# Downloaded media files
+server/downloads/
+server/temp/
+
+# SQLite database (created on first run)
+server/database/*.db
+server/database/*.db-shm
+server/database/*.db-wal
+
+# ── Logs ───────────────────────────────────────
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# ── OS generated ───────────────────────────────
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+desktop.ini
+
+# ── Editor / IDE ───────────────────────────────
+.vscode/
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+*.swp
+*.swo
+
+# ── Misc ───────────────────────────────────────
+*.pid
+*.pid.lock
+.npm
+.eslintcache
+.node_repl_history
+*.tgz
+.yarn-integrity
+dist/
+build/
+coverage/

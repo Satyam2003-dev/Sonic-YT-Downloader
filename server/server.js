@@ -1,0 +1,144 @@
+'use strict';
+
+require('dotenv').config({ path: require('path').join(__dirname, '.env') });
+
+const express = require('express');
+const http    = require('http');
+const { Server } = require('socket.io');
+const helmet  = require('helmet');
+const cors    = require('cors');
+const compression = require('compression');
+const path    = require('path');
+
+const { generalLimiter, musicLimiter } = require('./middlewares/rateLimiter');
+const { errorHandler }          = require('./middlewares/errorHandler');
+const { initSocketHandler }     = require('./sockets/socketHandler');
+const { ensureBinary }          = require('./services/ytdlpService');
+const { ensureFfmpeg }          = require('./services/ffmpegService');
+
+// Routes
+const analyzeRouter  = require('./routes/analyze');
+const downloadRouter = require('./routes/download');
+const historyRouter  = require('./routes/history');
+const statsRouter    = require('./routes/stats');
+const musicRouter    = require('./routes/music');
+const systemRouter   = require('./routes/system');
+
+const PORT = parseInt(process.env.PORT || '3000', 10);
+const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || `http://localhost:${PORT}`)
+  .split(',').map(s => s.trim());
+
+const app    = express();
+const server = http.createServer(app);
+
+// ─── Socket.io ────────────────────────────────────────────────────────────────
+const io = new Server(server, {
+  cors:        { origin: ALLOWED_ORIGINS, methods: ['GET', 'POST'] },
+  pingTimeout: 60000,
+  pingInterval: 25000
+});
+
+initSocketHandler(io);
+
+// ─── Security Middleware ──────────────────────────────────────────────────────
+app.use(helmet({
+  contentSecurityPolicy: {
+    directives: {
+      defaultSrc:  ["'self'"],
+      scriptSrc:   ["'self'", "'unsafe-inline'", 'cdn.jsdelivr.net'],
+      styleSrc:    ["'self'", "'unsafe-inline'", 'fonts.googleapis.com', 'cdnjs.cloudflare.com', 'cdn.jsdelivr.net'],
+      fontSrc:     ["'self'", 'data:', 'fonts.gstatic.com', 'cdnjs.cloudflare.com'],
+      imgSrc:      ["'self'", 'data:', 'https:', 'blob:', 'i.ytimg.com', 'github.com'],
+      connectSrc:  ["'self'", 'ws:', 'wss:', 'https:'],
+      mediaSrc:    ["'self'", 'blob:', 'https:', 'http:'],
+      workerSrc:   ["'self'", 'blob:']
+    }
+  },
+  crossOriginEmbedderPolicy: false,
+  crossOriginResourcePolicy: { policy: 'cross-origin' }
+}));
+
+app.use(cors({ origin: ALLOWED_ORIGINS, methods: ['GET', 'POST', 'DELETE', 'OPTIONS'] }));
+app.use(compression());
+app.use(express.json({ limit: '10kb' }));
+app.use(express.urlencoded({ extended: true, limit: '10kb' }));
+
+// ─── Rate Limiting ────────────────────────────────────────────────────────────
+app.use('/api/music', musicLimiter);
+app.use('/api/', generalLimiter);
+
+// ─── Static Files (Client) ───────────────────────────────────────────────────
+app.use(express.static(path.join(__dirname, '../client'), {
+  maxAge: '1d',
+  setHeaders: (res, filepath) => {
+    if (path.basename(filepath) === 'index.html') {
+      res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
+    } else {
+      res.setHeader('Cache-Control', 'public, max-age=86400, immutable');
+    }
+  }
+}));
+
+// ─── API Routes ───────────────────────────────────────────────────────────────
+app.use('/api/analyze',  analyzeRouter);
+app.use('/api/download', downloadRouter);
+app.use('/api/history',  historyRouter);
+app.use('/api/stats',    statsRouter);
+app.use('/api/music',    musicRouter);
+app.use('/api/system',   systemRouter);
+
+// Health check
+app.get('/api/health', (_req, res) => {
+  res.json({ status: 'ok', timestamp: new Date().toISOString(), version: '1.0.0' });
+});
+
+// ─── SPA Fallback ─────────────────────────────────────────────────────────────
+app.get('*', (_req, res) => {
+  res.sendFile(path.join(__dirname, '../client/index.html'));
+});
+
+// ─── Error Handler (must be last) ────────────────────────────────────────────
+app.use(errorHandler);
+
+// ─── Startup ──────────────────────────────────────────────────────────────────
+async function start() {
+  console.log('\n🚀 Starting YTDownload Premium...\n');
+
+  // Ensure yt-dlp binary available (auto-downloads if missing)
+  await ensureBinary();
+
+  // Ensure FFmpeg binaries are available (auto-downloads if missing)
+  await ensureFfmpeg();
+
+  server.listen(PORT, '0.0.0.0', () => {
+    console.log(`\n✅  Server ready at → http://localhost:${PORT}\n`);
+    console.log(`📁  Downloads folder : ${path.resolve(process.env.DOWNLOAD_DIR || './server/downloads')}`);
+    console.log(`🔌  Socket.io        : enabled`);
+    console.log(`🗄️   Database         : node:sqlite (built-in)`);
+    console.log('\n─────────────────────────────────────────────\n');
+  });
+}
+
+// ─── Graceful Shutdown ────────────────────────────────────────────────────────
+function shutdown(signal) {
+  console.log(`\n${signal} received — shutting down gracefully...`);
+  server.close(() => {
+    console.log('Server closed.');
+    process.exit(0);
+  });
+  setTimeout(() => process.exit(1), 5000);
+}
+
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT',  () => shutdown('SIGINT'));
+process.on('uncaughtException', (err) => {
+  console.error('[FATAL] Uncaught exception:', err);
+  shutdown('uncaughtException');
+});
+
+start().catch(err => {
+  console.error('[FATAL] Failed to start:', err);
+  process.exit(1);
+});
+
+module.exports = app;

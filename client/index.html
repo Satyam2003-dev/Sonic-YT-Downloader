@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark" class="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>YT-Sonic | Harvester & Downloader Operations</title>
+  <meta name="description" content="YT-Sonic — Premium Neumorphic media downloader and music harvester. High-fidelity audio and ultra-HD video extraction.">
+
+  <!-- Google Material Symbols Outlined -->
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet" />
+  <!-- FontAwesome for social icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  
+  <link rel="stylesheet" href="styles.css?v=14">
+</head>
+<body>
+
+  <!-- Mobile Top Header -->
+  <header class="mobile-header" aria-label="Mobile Navigation Header">
+    <button class="mobile-menu-btn material-symbols-outlined" id="mobileMenuBtn" aria-label="Open Sidebar Menu">menu</button>
+    <div class="brand-title brand-title-gradient">YT-Sonic</div>
+    <button class="mobile-menu-btn material-symbols-outlined" id="mobileThemeToggle" aria-label="Toggle Theme">light_mode</button>
+  </header>
+
+  <div class="app-container">
+
+    <!-- ═══════════════════════════════════════════
+      SIDEBAR NAVIGATION (DESKTOP)
+    ═══════════════════════════════════════════ -->
+    <aside class="sidebar" id="sidebarMenu">
+      <!-- Logo / Branding -->
+      <div class="brand">
+        <div class="brand-title brand-title-gradient">YT-Sonic</div>
+        <div class="brand-subtitle">YT-Downloader</div>
+      </div>
+
+      <!-- Navigation Links -->
+      <nav class="nav-menu" aria-label="Main Navigation Menu">
+        <button class="nav-item active" data-section="downloader">
+          <span class="material-symbols-outlined">download</span>
+          <span>Downloader</span>
+        </button>
+        <button class="nav-item" data-section="queue">
+          <span class="material-symbols-outlined">list_alt</span>
+          <span>Queue</span>
+          <span class="badge" id="queueBadge" style="display: none;">0</span>
+        </button>
+        <button class="nav-item" data-section="music">
+          <span class="material-symbols-outlined">library_music</span>
+          <span>Music Explorer</span>
+        </button>
+        <button class="nav-item" data-section="history">
+          <span class="material-symbols-outlined">history</span>
+          <span>History</span>
+        </button>
+        <button class="nav-item" data-section="settings">
+          <span class="material-symbols-outlined">settings</span>
+          <span>Settings</span>
+        </button>
+      </nav>
+
+      <!-- Sidebar Footer -->
+      <div class="sidebar-footer">
+        <!-- Server Connection Status -->
+        <div class="server-status-chip">
+          <div class="status-dot" id="serverStatusIndicator" title="Server status indicator"></div>
+          <span id="serverStatusLabel">Connecting...</span>
+        </div>
+
+        <!-- Theme Toggle -->
+        <button class="theme-toggle-btn" id="sidebarThemeToggle">
+          <span class="material-symbols-outlined" id="themeToggleIcon">light_mode</span>
+          <span id="themeToggleLabel">Light Mode</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- ═══════════════════════════════════════════
+      MAIN SECTION
+    ═══════════════════════════════════════════ -->
+    <main class="main-content">
+
+      <!-- ─── DOWNLOADER SECTION ─────────────────── -->
+      <section id="section-downloader" class="section active" aria-label="Harvester Input Section">
+        <div class="harvester-hero">
+          <h2 class="gradient-text">Harvester Core</h2>
+          <p>Extract, convert, and download ultra-HD media instantly using a premium Soft Touch interface.</p>
+        </div>
+
+        <!-- URL Input panel -->
+        <div class="neumorphic-panel">
+          <div class="harvester-search-box">
+            <div class="neumorphic-input-container">
+              <span class="material-symbols-outlined input-icon">link</span>
+              <input type="url" id="urlInput" placeholder="Paste your video or playlist URL here..." autocomplete="off" spellcheck="false" aria-label="Media harvest URL" />
+              <button class="btn-circle" id="urlPasteBtn" title="Paste Link"><span class="material-symbols-outlined">content_paste</span></button>
+              <button class="btn-circle btn-circle-danger" id="urlClearBtn" title="Clear Link" style="display: none;"><span class="material-symbols-outlined">close</span></button>
+            </div>
+            <button class="btn-neumorphic btn-primary" id="analyzeBtn" style="min-width: 140px;">
+              <span id="analyzeBtnText">Analyze</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Quick Categories -->
+        <div class="quick-categories">
+          <div class="category-pill" data-type="video">
+            <span class="material-symbols-outlined category-icon">movie</span>
+            <span class="category-label">HD Video</span>
+          </div>
+          <div class="category-pill" data-type="audio">
+            <span class="material-symbols-outlined category-icon">music_note</span>
+            <span class="category-label">Audio Only</span>
+          </div>
+          <div class="category-pill" data-type="playlist">
+            <span class="material-symbols-outlined category-icon">playlist_play</span>
+            <span class="category-label">Playlist</span>
+          </div>
+          <div class="category-pill" data-type="album">
+            <span class="material-symbols-outlined category-icon">album</span>
+            <span class="category-label">Album</span>
+          </div>
+          <div class="category-pill" data-type="shorts">
+            <span class="material-symbols-outlined category-icon">bolt</span>
+            <span class="category-label">Shorts</span>
+          </div>
+        </div>
+
+        <!-- Analysis Panel (Loaded dynamically) -->
+        <div class="analysis-container neumorphic-panel hidden" id="analysisPanel">
+          <!-- Left side: Media Preview / Video Player -->
+          <div class="media-preview-panel">
+            <!-- Full Video Player Shell -->
+            <div class="vp-shell" id="vpShell">
+
+              <!-- Poster thumbnail shown before playback -->
+              <img id="metaThumbnail" src="" alt="" class="vp-poster" />
+
+              <!-- Native video -->
+              <video id="metaVideoEmbed" class="vp-video" preload="metadata"></video>
+
+              <!-- Centre click area: toggles play/pause + shows ripple -->
+              <div class="vp-center-tap" id="vpCenterTap">
+                <div class="vp-ripple-ring" id="vpRipple"></div>
+                <div class="vp-center-icon" id="vpCenterIcon">
+                  <span class="material-symbols-outlined" id="vpCenterIconSym">play_arrow</span>
+                </div>
+              </div>
+
+              <!-- Spinner -->
+              <div class="vp-spinner" id="vpLoading">
+                <svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="16" fill="none" stroke="var(--accent-color)" stroke-width="3" stroke-dasharray="80 20" stroke-linecap="round"><animateTransform attributeName="transform" type="rotate" from="0 18 18" to="360 18 18" dur="0.9s" repeatCount="indefinite"/></circle></svg>
+              </div>
+
+              <!-- Gradient top bar (title) -->
+              <div class="vp-top-bar" id="vpTopBar">
+                <span class="vp-title-overlay" id="vpTitleOverlay"></span>
+                <div class="vp-top-right">
+                  <div class="media-type-badge" id="metaTypeBadge">Video</div>
+                </div>
+              </div>
+
+              <!-- Full controls bottom bar -->
+              <div class="vp-controls" id="vpControls">
+
+                <!-- Progress / seek track -->
+                <div class="vp-progress-area" id="vpProgressArea">
+                  <div class="vp-progress-track" id="vpProgressTrack">
+                    <div class="vp-progress-buffered" id="vpBuffered"></div>
+                    <div class="vp-progress-played" id="vpPlayed"></div>
+                    <div class="vp-progress-thumb" id="vpThumb"></div>
+                    <div class="vp-progress-tooltip" id="vpTooltip">0:00</div>
+                  </div>
+                </div>
+
+                <!-- Bottom buttons row -->
+                <div class="vp-btn-row">
+                  <div class="vp-left">
+                    <!-- Play / Pause -->
+                    <button class="vp-btn" id="vpPlayPause" title="Play/Pause (k)">
+                      <span class="material-symbols-outlined" id="vpPlayIcon">play_arrow</span>
+                    </button>
+                    <!-- Skip back 10s -->
+                    <button class="vp-btn" id="vpSkipBack" title="Rewind 10s (j)">
+                      <span class="material-symbols-outlined">replay_10</span>
+                    </button>
+                    <!-- Skip forward 10s -->
+                    <button class="vp-btn" id="vpSkipFwd" title="Forward 10s (l)">
+                      <span class="material-symbols-outlined">forward_10</span>
+                    </button>
+                    <!-- Volume -->
+                    <div class="vp-vol-group">
+                      <button class="vp-btn" id="vpMute" title="Mute (m)">
+                        <span class="material-symbols-outlined" id="vpMuteIcon">volume_up</span>
+                      </button>
+                      <div class="vp-vol-slider-wrap" id="vpVolSliderWrap">
+                        <div class="vp-vol-track" id="vpVolTrack">
+                          <div class="vp-vol-fill" id="vpVolFill"></div>
+                          <div class="vp-vol-thumb" id="vpVolThumb"></div>
+                          <input type="range" class="vp-vol-input" id="vpVolume" min="0" max="1" step="0.02" value="1">
+                        </div>
+                      </div>
+                    </div>
+                    <!-- Time -->
+                    <span class="vp-time" id="vpTime">0:00 / 0:00</span>
+                  </div>
+
+                  <div class="vp-right">
+                    <!-- Settings Gear (YouTube style) -->
+                    <div class="vp-settings-wrap" id="vpSettingsWrap">
+                      <button class="vp-btn" id="vpSettingsBtn" title="Settings">
+                        <span class="material-symbols-outlined">settings</span>
+                      </button>
+                      <div class="vp-settings-menu" id="vpSettingsMenu">
+                        <!-- Main Settings Panel -->
+                        <div class="vp-menu-panel active" id="vpMenuMain">
+                          <button class="vp-menu-item" id="vpMenuSpeedRow">
+                            <span class="material-symbols-outlined">speed</span>
+                            <span class="vp-menu-item-label">Playback speed</span>
+                            <span class="vp-menu-item-value" id="vpSpeedVal">Normal</span>
+                            <span class="material-symbols-outlined">chevron_right</span>
+                          </button>
+                          <button class="vp-menu-item" id="vpMenuQualityRow">
+                            <span class="material-symbols-outlined">tune</span>
+                            <span class="vp-menu-item-label">Quality</span>
+                            <span class="vp-menu-item-value" id="vpQualityVal">Auto</span>
+                            <span class="material-symbols-outlined">chevron_right</span>
+                          </button>
+                        </div>
+                        <!-- Speed Subpanel -->
+                        <div class="vp-menu-panel" id="vpMenuSpeed">
+                          <button class="vp-menu-back-btn" id="vpSpeedBack">
+                            <span class="material-symbols-outlined">chevron_left</span>
+                            <span>Playback speed</span>
+                          </button>
+                          <div class="vp-menu-options">
+                            <button class="vp-speed-opt" data-rate="0.25">0.25×</button>
+                            <button class="vp-speed-opt" data-rate="0.5">0.5×</button>
+                            <button class="vp-speed-opt" data-rate="0.75">0.75×</button>
+                            <button class="vp-speed-opt active" data-rate="1">Normal</button>
+                            <button class="vp-speed-opt" data-rate="1.25">1.25×</button>
+                            <button class="vp-speed-opt" data-rate="1.5">1.5×</button>
+                            <button class="vp-speed-opt" data-rate="1.75">1.75×</button>
+                            <button class="vp-speed-opt" data-rate="2">2×</button>
+                          </div>
+                        </div>
+                        <!-- Quality Subpanel -->
+                        <div class="vp-menu-panel" id="vpMenuQuality">
+                          <button class="vp-menu-back-btn" id="vpQualityBack">
+                            <span class="material-symbols-outlined">chevron_left</span>
+                            <span>Quality</span>
+                          </button>
+                          <div class="vp-menu-options" id="vpQualityOptions">
+                            <button class="vp-quality-opt active" data-quality="auto">Auto</button>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                    <!-- PiP -->
+                    <button class="vp-btn" id="vpPip" title="Picture in Picture">
+                      <span class="material-symbols-outlined">picture_in_picture_alt</span>
+                    </button>
+                    <!-- Fullscreen -->
+                    <button class="vp-btn" id="vpFullscreen" title="Fullscreen (f)">
+                      <span class="material-symbols-outlined" id="vpFsIcon">fullscreen</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="media-metadata-info">
+              <h3 id="metaTitle">Loading...</h3>
+              <div class="media-meta-stats">
+                <span id="metaViewsSpan"><span class="material-symbols-outlined">visibility</span> <span id="metaViews">—</span></span>
+                <span id="metaDurationSpan"><span class="material-symbols-outlined">schedule</span> <span id="metaDurStr">—</span></span>
+                <span id="metaAuthorSpan"><span class="material-symbols-outlined">verified</span> <span id="metaAuthor">Channel</span></span>
+              </div>
+              <p class="media-description-text" id="metaDescription"></p>
+            </div>
+          </div>
+
+          <!-- Right side: Quality Selector + Options -->
+          <div class="format-selection-panel">
+            <div class="format-tab-switcher">
+              <button class="format-tab-btn active" id="tabVideo" data-tab="video">Video Formats</button>
+              <button class="format-tab-btn" id="tabAudio" data-tab="audio">Audio Formats</button>
+            </div>
+
+            <!-- Video Formats Scroller -->
+            <div class="formats-scroller" id="videoFormatsScroller" role="listbox" aria-label="Select Video Quality">
+              <!-- Rendered via JS -->
+            </div>
+
+            <!-- Audio Formats Scroller -->
+            <div class="formats-scroller hidden" id="audioFormatsScroller" role="listbox" aria-label="Select Audio Format">
+              <!-- Rendered via JS -->
+            </div>
+
+            <!-- Custom Output Settings -->
+            <div class="harvester-actions">
+              <button class="btn-neumorphic btn-primary" id="downloadBtn">
+                <span class="material-symbols-outlined">download_for_offline</span>
+                <span id="downloadBtnText">Start Download</span>
+              </button>
+              <button class="btn-neumorphic" id="quickPlayBtn" style="width: 100%;">
+                <span class="material-symbols-outlined">smart_display</span>
+                <span>Preview Video</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ─── QUEUE SECTION (DOWNLOAD MANAGER) ────── -->
+      <section id="section-queue" class="section" aria-label="Operations Center Download Queue">
+        <div>
+          <h1 class="section-title"><span class="gradient-text">Operations Center</span></h1>
+          <p class="section-desc">Manage, monitor, and regulate your high-speed media harvests in real time.</p>
+        </div>
+
+        <!-- Global Action Row -->
+        <div class="neumorphic-panel" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
+          <div class="pagination-info" style="font-size: 1.1rem;">Harvester Engines Active</div>
+          <div style="display: flex; gap: 16px;">
+            <button class="btn-neumorphic" id="pauseAllBtn">
+              <span class="material-symbols-outlined">pause_circle</span>
+              <span>Pause All</span>
+            </button>
+            <button class="btn-neumorphic btn-primary" id="resumeAllBtn">
+              <span class="material-symbols-outlined">play_arrow</span>
+              <span>Resume All</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Stat Counter Grid -->
+        <div class="stats-counter-grid">
+          <div class="stat-counter-card">
+            <span class="stat-counter-number gradient-accent-text" id="statActive">0</span>
+            <span class="stat-counter-label">Active</span>
+          </div>
+          <div class="stat-counter-card">
+            <span class="stat-counter-number gradient-accent-text" id="statQueued">0</span>
+            <span class="stat-counter-label">Queued</span>
+          </div>
+          <div class="stat-counter-card">
+            <span class="stat-counter-number gradient-accent-text" id="statPaused">0</span>
+            <span class="stat-counter-label">Paused</span>
+          </div>
+          <div class="stat-counter-card">
+            <span class="stat-counter-number gradient-accent-text" id="statCompleted">0</span>
+            <span class="stat-counter-label">Completed</span>
+          </div>
+        </div>
+
+
+        <!-- Queue Items List -->
+        <div class="queue-items-container" id="queueList">
+          <!-- Rendered dynamically -->
+          <div class="empty-state">
+            <span class="material-symbols-outlined empty-state-icon">satellite_dish</span>
+            <div class="empty-state-title">No Active Operations</div>
+            <div class="empty-state-desc">Paste a link and trigger analysis to populate the downloader queue.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ─── MUSIC EXPLORER SECTION ──────────────── -->
+      <section id="section-music" class="section" aria-label="Music Explorer Portal">
+        <!-- Header & Search -->
+        <div style="display: flex; flex-direction: column; gap: 8px;">
+          <h1 class="section-title"><span class="gradient-text">Music Explorer</span></h1>
+          <p class="section-desc">Search, stream, and harvest tracks directly from YouTube Music indexing.</p>
+        </div>
+
+        <!-- Search Input -->
+        <div class="neumorphic-panel">
+          <div class="harvester-search-box">
+            <div class="neumorphic-input-container">
+              <span class="material-symbols-outlined input-icon">search</span>
+              <input type="text" id="musicSearchInput" placeholder="Search tracks, artists, or albums..." autocomplete="off" />
+              <button class="btn-circle btn-circle-danger" id="musicSearchClearBtn" title="Clear Search" style="display: none;"><span class="material-symbols-outlined">close</span></button>
+            </div>
+            <button class="btn-neumorphic btn-primary" id="musicSearchBtn" style="min-width: 140px;">Search</button>
+          </div>
+        </div>
+
+        <!-- Grid Layout for Explorer -->
+        <div class="music-explorer-grid">
+          <!-- Left Feed: Playlists and Search Results -->
+          <div class="music-feed-panel">
+            <!-- Unified Music Feed (Trending / Search Results) -->
+            <div>
+              <div class="music-section-header">
+                <h3 class="music-section-title">
+                  <span class="material-symbols-outlined music-section-title-icon" id="musicListTitleIcon">trending_up</span>
+                  <span id="musicListTitleText">Trending Hits</span>
+                </h3>
+                <button class="btn-neumorphic" id="clearSearchResultsBtn" style="padding: 10px 20px; border-radius: 12px; font-size: 0.85rem; display: none;">Clear Results</button>
+              </div>
+              <div class="music-songs-grid" id="unifiedMusicGrid">
+                <div class="empty-state" style="grid-column: 1 / -1; padding: 40px 20px;">
+                  <span class="material-symbols-outlined empty-state-icon">library_music</span>
+                  <div class="empty-state-title">Explorer Feed Empty</div>
+                  <div class="empty-state-desc">Use the search indexer above to search YouTube Music tracks.</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Recommended Tracks block -->
+            <div id="similarTracksPanel" style="display: none;">
+              <div class="music-section-header">
+                <h3 class="music-section-title">
+                  <span class="material-symbols-outlined music-section-title-icon">auto_awesome</span>
+                  Recommended Tracks
+                </h3>
+              </div>
+              <div class="music-songs-grid" id="similarSongsList">
+                <!-- injected dynamically -->
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Sidebar: Player Card + Details -->
+          <div class="music-sidebar-panel">
+            <!-- Premium Player Card -->
+            <div class="premium-music-player">
+              <div class="player-artwork-section">
+                <img src="https://github.com/ecemgo/mini-samples-great-tricks/assets/13468728/398875d0-9b9e-494a-8906-210aa3f777e0" alt="Album Cover" class="player-artwork-image" id="playerArtwork" />
+                <div class="player-source-badge">
+                  <i class="fa-brands fa-youtube"></i>
+                  <span>YOUTUBE STREAM</span>
+                </div>
+              </div>
+
+              <div class="player-metadata">
+                <div class="player-title" id="playerTitle">Ready to Stream</div>
+                <div class="player-artist" id="playerArtist">Select a track</div>
+              </div>
+
+              <!-- Seek Timeline -->
+              <div class="player-progress-area">
+                <input type="range" class="player-timeline-slider" id="playerSlider" value="0" min="0" max="100" aria-label="Seek track timeline" />
+                <div class="player-time-labels">
+                  <span id="playerCurTime">0:00</span>
+                  <span id="playerTotalTime">0:00</span>
+                </div>
+              </div>
+
+              <!-- Controls -->
+              <div class="player-controls-row">
+                <button class="player-extra-btn material-symbols-outlined" id="playerShuffle" title="Shuffle Mode">shuffle</button>
+                <div class="player-controls-main">
+                  <button class="btn-circle material-symbols-outlined" id="playerBackward" style="width: 48px; height: 48px; font-size: 24px;" title="Previous Track">skip_previous</button>
+                  <button class="btn-circle-large material-symbols-outlined" id="playerPlayPause" title="Play / Pause">play_arrow</button>
+                  <button class="btn-circle material-symbols-outlined" id="playerForward" style="width: 48px; height: 48px; font-size: 24px;" title="Next Track">skip_next</button>
+                </div>
+                <button class="player-extra-btn material-symbols-outlined" id="playerRepeat" title="Repeat Mode">repeat</button>
+              </div>
+
+              <!-- Volume & Actions -->
+              <div class="player-extra-controls">
+                <button class="player-extra-btn material-symbols-outlined" id="playerShareBtn" title="Share Track">share</button>
+                
+                <div class="volume-slider-wrapper">
+                  <span class="material-symbols-outlined" id="volumeIcon" style="font-size: 20px; color: var(--text-secondary);">volume_up</span>
+                  <input type="range" class="volume-slider" id="volumeSlider" value="80" min="0" max="100" aria-label="Adjust volume" />
+                </div>
+                
+                <button class="player-extra-btn material-symbols-outlined" id="playerDownloadBtn" title="Harvest Track">cloud_download</button>
+              </div>
+
+              <!-- Autoplay switch -->
+              <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid rgba(0,0,0,0.05); padding-top: 16px; font-size: 0.85rem; font-weight: 700; color: var(--text-secondary);">
+                <span>Autoplay Recommendations</span>
+                <input type="checkbox" id="autoplayToggle" style="width: 40px; height: 20px; accent-color: var(--accent-color); cursor: pointer;" aria-label="Toggle Autoplay Similar Songs" />
+              </div>
+
+              <!-- Embedded Share Panel -->
+              <div class="share-panel hidden" id="sharePanel">
+                <div style="font-size: 0.85rem; font-weight: 700; text-align: center; color: var(--text-secondary); margin-bottom: 8px;">Share track link</div>
+                <div class="share-options-row">
+                  <button class="share-icon-btn whatsapp" id="shareWhatsapp" title="Share on WhatsApp"><i class="fa-brands fa-whatsapp"></i></button>
+                  <button class="share-icon-btn telegram" id="shareTelegram" title="Share on Telegram"><i class="fa-brands fa-telegram"></i></button>
+                  <button class="share-icon-btn twitter" id="shareTwitter" title="Share on X / Twitter"><i class="fa-brands fa-x-twitter"></i></button>
+                  <button class="share-icon-btn copy" id="shareCopy" title="Copy Link"><span class="material-symbols-outlined">link</span></button>
+                </div>
+              </div>
+            </div>
+
+
+            <!-- Tags -->
+            <div class="neumorphic-panel">
+              <h3 style="font-weight: 800; font-size: 1.1rem; margin-bottom: 20px;">Browse Genres</h3>
+              <div class="tags-container" id="genresContainer">
+                <span class="music-tag active" data-genre="synthwave">Synthwave</span>
+                <span class="music-tag" data-genre="lofi">Lofi Chill</span>
+                <span class="music-tag" data-genre="future-bass">Future Bass</span>
+                <span class="music-tag" data-genre="minimalist">Minimalist</span>
+                <span class="music-tag" data-genre="indie">Indie Folk</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ─── DOWNLOAD HISTORY SECTION ────────────── -->
+      <section id="section-history" class="section" aria-label="Harvested Files History logs">
+        <div style="display: flex; flex-direction: column; gap: 8px;">
+          <h1 class="section-title"><span class="gradient-text">Harvest History</span></h1>
+          <p class="section-desc">Explore, export, and delete logs of completed media extractions.</p>
+        </div>
+
+        <!-- Filter Row -->
+        <div class="neumorphic-panel">
+          <div class="history-filters-row">
+            <div class="neumorphic-input-container">
+              <span class="material-symbols-outlined input-icon">search</span>
+              <input type="text" id="historySearchInput" placeholder="Search history records..." autocomplete="off" />
+            </div>
+            
+            <select class="select-neumorphic" id="historyTypeFilter" aria-label="Filter history by media type">
+              <option value="">All Formats</option>
+              <option value="video">Video Files</option>
+              <option value="audio">Audio Files</option>
+            </select>
+
+            <select class="select-neumorphic" id="historySortFilter" aria-label="Sort history items">
+              <option value="created_at" selected>Date Harvested</option>
+              <option value="title">Title (A-Z)</option>
+              <option value="total_bytes">File Size</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Table View of History items -->
+        <div class="neumorphic-panel">
+          <div class="history-list-panel">
+            
+            <!-- Table Header -->
+            <div class="history-table-header">
+              <span>Preview</span>
+              <span>Title</span>
+              <span>Format</span>
+              <span>Size</span>
+              <span>Date</span>
+              <span style="text-align: right;">Action</span>
+            </div>
+
+            <!-- List Container -->
+            <div id="historyRowsContainer" style="display: flex; flex-direction: column; gap: 16px;">
+              <!-- Injected dynamically via JS -->
+            </div>
+
+            <!-- Pagination footer -->
+            <div class="pagination-container">
+              <div class="pagination-info" id="historyPaginationInfo">Showing Page 1 of 1</div>
+              <div class="pagination-controls">
+                <button class="btn-neumorphic" id="btnHistoryPrev" style="padding: 10px 20px; border-radius: 12px; font-size: 0.85rem;" disabled>Previous</button>
+                <button class="btn-neumorphic" id="btnHistoryNext" style="padding: 10px 20px; border-radius: 12px; font-size: 0.85rem;" disabled>Next</button>
+              </div>
+            </div>
+
+            <!-- Bulk actions -->
+            <div style="display: flex; justify-content: flex-end; gap: 16px; margin-top: 24px; border-top: 1px solid rgba(0,0,0,0.05); padding-top: 24px;">
+              <button class="btn-neumorphic" id="historyExportBtn">
+                <span class="material-symbols-outlined">download</span>
+                <span>Export CSV</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ─── SETTINGS SECTION ────────────────────── -->
+      <section id="section-settings" class="section" aria-label="Application Settings Panel">
+        <div style="display: flex; flex-direction: column; gap: 8px;">
+          <h1 class="section-title"><span class="gradient-text">System Preferences</span></h1>
+          <p class="section-desc">Configure local harvester paths, concurrent thread execution limits, and browser cookie profiles.</p>
+        </div>
+
+
+
+        <!-- Destructive System Reset Section -->
+        <div class="neumorphic-panel">
+          <h3 class="settings-section-title" style="color: var(--color-error); border-bottom-color: rgba(204,31,31,0.1);">Danger Zone</h3>
+          
+          <div class="reset-warning-card">
+            <h4>
+              <span class="material-symbols-outlined">warning</span>
+              Destructive Operation: Clear Cache & Reset Application
+            </h4>
+            <p>
+              Triggering a system reset deletes all SQLite table logs (downloads, stats, settings), flushes in-memory streaming URL resolutions, unlinks downloaded files from the output folder, clears browser localStorage details, and returns this instance to its fresh-install state.
+            </p>
+            <p style="font-weight: 700;">This action cannot be undone. Active streams will abort immediately.</p>
+            
+            <div style="margin-top: 8px;">
+              <button class="btn-neumorphic btn-danger" id="triggerResetBtn">
+                <span class="material-symbols-outlined">delete_forever</span>
+                <span>Reset Application & Wipe Files</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- ═══════════════════════════════════════════
+      DESKTOP FOOTER PLAYER (STICKY ON DESKTOP)
+    ═══════════════════════════════════════════ -->
+    <footer class="desktop-footer-player" aria-label="Desktop Music Player Footer">
+      <!-- Left: Track details -->
+      <div class="footer-player-left">
+        <div class="footer-player-thumb">
+          <img src="https://github.com/ecemgo/mini-samples-great-tricks/assets/13468728/398875d0-9b9e-494a-8906-210aa3f777e0" alt="Current Track Art" id="footerArt" />
+        </div>
+        <div class="footer-player-meta">
+          <div class="footer-player-title" id="footerTitle">Ready to Stream</div>
+          <div class="footer-player-artist" id="footerArtist">Select a track</div>
+        </div>
+      </div>
+
+      <!-- Center: Controls + Seek slider -->
+      <div class="footer-player-center">
+        <div class="footer-player-controls">
+          <button class="player-extra-btn material-symbols-outlined" id="footerShuffle" title="Shuffle Tracks">shuffle</button>
+          <button class="btn-circle material-symbols-outlined" id="footerBackward" style="width: 36px; height: 36px; font-size: 20px;" title="Previous Track">skip_previous</button>
+          <button class="btn-circle material-symbols-outlined" id="footerPlayPause" style="width: 44px; height: 44px; font-size: 24px; color: var(--accent-color);" title="Play / Pause">play_arrow</button>
+          <button class="btn-circle material-symbols-outlined" id="footerForward" style="width: 36px; height: 36px; font-size: 20px;" title="Next Track">skip_next</button>
+          <button class="player-extra-btn material-symbols-outlined" id="footerRepeat" title="Repeat Track">repeat</button>
+        </div>
+        <div class="footer-timeline-wrapper">
+          <span style="font-size: 0.7rem; font-weight: 700; color: var(--text-muted); width: 35px;" id="footerCurTime">0:00</span>
+          
+          <div class="footer-timeline-bar" id="footerProgressBar" aria-label="Seek timeline">
+            <div class="footer-timeline-fill" id="footerProgressFill"></div>
+          </div>
+          
+          <span style="font-size: 0.7rem; font-weight: 700; color: var(--text-muted); width: 35px;" id="footerTotalTime">0:00</span>
+        </div>
+      </div>
+
+      <!-- Right: volume and sharing shortcuts -->
+      <div class="footer-player-right">
+        <button class="player-extra-btn material-symbols-outlined" id="footerShare" title="Share Track">share</button>
+        <button class="player-extra-btn material-symbols-outlined" id="footerQueueNav" title="Open Operations Center">list_alt</button>
+        <div class="volume-slider-wrapper" style="width: 120px;">
+          <span class="material-symbols-outlined" id="footerVolumeIcon" style="font-size: 20px; color: var(--text-secondary);">volume_up</span>
+          <input type="range" class="volume-slider" id="footerVolumeSlider" value="80" min="0" max="100" aria-label="Adjust volume" />
+        </div>
+      </div>
+    </footer>
+
+    <!-- ═══════════════════════════════════════════
+      MOBILE BOTTOM NAVIGATION BAR
+    ═══════════════════════════════════════════ -->
+    <nav class="mobile-bottom-nav" aria-label="Mobile Navigation Bar">
+      <button class="mobile-nav-btn active" data-section="downloader">
+        <span class="material-symbols-outlined">download</span>
+        <span>Harvester</span>
+      </button>
+      <button class="mobile-nav-btn" data-section="queue">
+        <span class="material-symbols-outlined">list_alt</span>
+        <span>Queue</span>
+      </button>
+      <button class="mobile-nav-btn" data-section="music">
+        <span class="material-symbols-outlined">library_music</span>
+        <span>Music</span>
+      </button>
+      <button class="mobile-nav-btn" data-section="history">
+        <span class="material-symbols-outlined">history</span>
+        <span>History</span>
+      </button>
+    </nav>
+
+    <!-- FAB for Quick Downloader link on mobile -->
+    <div class="floating-action-btn" id="mobileFab" title="Go to Downloader">
+      <span class="material-symbols-outlined">add</span>
+    </div>
+
+  </div>
+
+  <!-- ═══════════════════════════════════════════
+    MODALS & INTERACTIVE OVERLAYS
+  ═══════════════════════════════════════════ -->
+
+  <!-- Warning Dialog Modal -->
+  <div class="modal-overlay" id="warningModal" role="dialog" aria-modal="true" aria-labelledby="warningModalTitle">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div class="modal-icon-badge">
+          <span class="material-symbols-outlined">warning</span>
+        </div>
+        <div>
+          <div class="modal-title" id="warningModalTitle">Wipe Warning</div>
+          <div class="modal-subtitle">Irreversible destructive action</div>
+        </div>
+      </div>
+      <div class="modal-body" id="warningModalBody">
+        Are you absolutely sure you want to perform a factory reset? This will unlink finished files, cancel active downloads, flush cache registries, and wipe all download histories.
+      </div>
+      <div class="modal-actions">
+        <button class="btn-neumorphic" id="warningCancelBtn">Cancel</button>
+        <button class="btn-neumorphic btn-danger" id="warningConfirmBtn">Proceed</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Destructive Confirmation Modal -->
+  <div class="modal-overlay" id="destructiveModal" role="dialog" aria-modal="true" aria-labelledby="destructiveModalTitle">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div class="modal-icon-badge">
+          <span class="material-symbols-outlined">delete_forever</span>
+        </div>
+        <div>
+          <div class="modal-title" id="destructiveModalTitle">Final Confirmation</div>
+          <div class="modal-subtitle">Type RESET below to confirm</div>
+        </div>
+      </div>
+      <div class="modal-body">
+        This is the <strong>secondary verification</strong> step. You are about to initiate a <strong style="color: var(--color-error);">DESTRUCTIVE</strong> operation that cannot be undone. Active streams will abort immediately.
+        <div style="margin-top: 16px;">
+          <input type="text" class="text-neumorphic" id="destructiveConfirmInput" placeholder="Type RESET to confirm" autocomplete="off" />
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn-neumorphic" id="destructiveCancelBtn">Abort</button>
+        <button class="btn-neumorphic btn-danger" id="destructiveConfirmBtn" disabled>Wipe Everything</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Audio elements -->
+  <audio id="song" style="display: none;"></audio>
+  <audio id="vpAudio" style="display: none;"></audio>
+
+  <!-- Toast Notification Container -->
+  <div class="toast-container" id="toastContainer" role="alert" aria-live="assertive" aria-atomic="true"></div>
+
+  <!-- Socket.io connection script -->
+  <script src="/socket.io/socket.io.js"></script>
+  <!-- Application scripting bundle -->
+  <script src="app.js?v=19"></script>
+</body>
+</html>

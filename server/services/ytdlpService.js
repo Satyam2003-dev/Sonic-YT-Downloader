@@ -1,0 +1,529 @@
+'use strict';
+
+const YTDlpWrap = require('yt-dlp-wrap').default;
+const path = require('path');
+const fs = require('fs');
+const { EventEmitter } = require('events');
+require('dotenv').config({ path: path.join(__dirname, '../.env') });
+
+const YTDLP_PATH = process.env.YTDLP_PATH || '';
+const DOWNLOAD_DIR = path.resolve(process.env.DOWNLOAD_DIR || './server/downloads');
+const TEMP_DIR = path.resolve(process.env.TEMP_DIR || './server/temp');
+
+// Ensure directories exist
+[DOWNLOAD_DIR, TEMP_DIR].forEach(dir => {
+  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+});
+
+// Resolve yt-dlp path: env YTDLP_PATH, local project root binary, or default fallback
+let resolvedYtdlpPath = YTDLP_PATH;
+if (!resolvedYtdlpPath) {
+  const localWinExe = path.resolve(__dirname, '../../client/bin/yt-dlp.exe');
+  const localUnixExe = path.resolve(__dirname, '../../client/bin/yt-dlp');
+  if (fs.existsSync(localWinExe)) {
+    resolvedYtdlpPath = localWinExe;
+  } else if (fs.existsSync(localUnixExe)) {
+    resolvedYtdlpPath = localUnixExe;
+  }
+}
+
+let ytDlpWrap;
+if (resolvedYtdlpPath && fs.existsSync(resolvedYtdlpPath)) {
+  console.log(`[yt-dlp] Using binary found at: ${resolvedYtdlpPath}`);
+  ytDlpWrap = new YTDlpWrap(resolvedYtdlpPath);
+} else {
+  console.log('[yt-dlp] Using global/fallback yt-dlp executable');
+  ytDlpWrap = new YTDlpWrap();
+}
+
+/**
+ * Auto-download yt-dlp binary if not found
+ */
+async function ensureBinary() {
+  try {
+    const version = await ytDlpWrap.getVersion();
+    console.log(`[yt-dlp] Binary found — version: ${version}`);
+  } catch {
+    console.log('[yt-dlp] Binary not found, auto-downloading from GitHub...');
+    try {
+      await YTDlpWrap.downloadFromGithub();
+      // Re-initialize after download
+      ytDlpWrap = new YTDlpWrap();
+      const version = await ytDlpWrap.getVersion();
+      console.log(`[yt-dlp] Binary downloaded — version: ${version}`);
+    } catch (err) {
+      console.error('[yt-dlp] Could not download binary:', err.message);
+      console.error('[yt-dlp] Please install yt-dlp manually: https://github.com/yt-dlp/yt-dlp/releases');
+    }
+  }
+}
+
+/**
+ * Parse yt-dlp progress output line
+ * Example: [download]  45.2% of  123.45MiB at  1.23MiB/s ETA 00:32
+ */
+function parseProgressLine(line) {
+  // Standard progress line
+  const progressMatch = line.match(
+    /\[download\]\s+([\d.]+)%\s+of\s+~?\s*([\d.]+\s*\w+(?:iB)?)\s+at\s+([\d.]+\s*\w+(?:iB)?\/s)(?:\s+ETA\s+([\d:]+(?:Unknown)?))?/i
+  );
+  if (progressMatch) {
+    return {
+      type: 'progress',
+      percent: parseFloat(progressMatch[1]),
+      totalSize: progressMatch[2]?.trim(),
+      speed: progressMatch[3]?.trim(),
+      eta: progressMatch[4]?.trim() || 'N/A'
+    };
+  }
+
+  // Destination line
+  const destMatch = line.match(/\[download\] Destination:\s+(.+)/);
+  if (destMatch) return { type: 'destination', file: destMatch[1].trim() };
+
+  // Merge/convert lines
+  if (line.match(/\[Merger\]/i) || line.includes('Merging formats')) return { type: 'merging' };
+  if (line.match(/\[ExtractAudio\]/i) || line.match(/\[ffmpeg\]/i)) return { type: 'converting' };
+  if (line.match(/has already been downloaded/)) return { type: 'already_downloaded' };
+
+  return null;
+}
+
+/**
+ * Analyze a URL and return full metadata using yt-dlp JSON output
+ */
+async function analyzeUrl(url, browser) {
+  try {
+    const args = [
+      url,
+      '--dump-json',
+      '--no-warnings',
+      '--no-playlist',
+      '--skip-download',
+      '--no-check-certificates'
+    ];
+
+    if (browser && browser !== 'none') {
+      args.push('--cookies-from-browser', browser);
+    }
+
+    const rawOutput = await ytDlpWrap.execPromise(args);
+    const info = JSON.parse(rawOutput);
+    return formatMetadata(info);
+  } catch (err) {
+    if (browser && browser !== 'none') {
+      console.warn(`[yt-dlp] Analysis with cookies (${browser}) failed. Retrying without cookies... Error: ${err.message}`);
+      return analyzeUrl(url, 'none');
+    }
+    throw new Error(`Analysis failed: ${err.message || String(err)}`);
+  }
+}
+
+/**
+ * Analyze a playlist URL — returns list of video entries
+ */
+async function analyzePlaylist(url, browser) {
+  try {
+    const args = [
+      url,
+      '--flat-playlist',
+      '--dump-json',
+      '--yes-playlist',
+      '--no-warnings',
+      '--skip-download'
+    ];
+
+    if (browser && browser !== 'none') {
+      args.push('--cookies-from-browser', browser);
+    }
+
+    const rawOutput = await ytDlpWrap.execPromise(args);
+    const lines = rawOutput.trim().split('\n').filter(l => l.trim());
+    const results = lines.map(line => {
+      try { return JSON.parse(line); } catch { return null; }
+    }).filter(Boolean);
+
+    return results.map(r => ({
+      id: r.id,
+      title: r.title || 'Unknown',
+      url: r.url || r.webpage_url || `https://www.youtube.com/watch?v=${r.id}`,
+      duration: r.duration,
+      thumbnail: r.thumbnail
+    }));
+  } catch (err) {
+    if (browser && browser !== 'none') {
+      console.warn(`[yt-dlp] Playlist analysis with cookies (${browser}) failed. Retrying without cookies... Error: ${err.message}`);
+      return analyzePlaylist(url, 'none');
+    }
+    throw new Error(`Playlist analysis failed: ${err.message || String(err)}`);
+  }
+}
+
+/**
+ * Format raw yt-dlp metadata into our schema
+ */
+function formatMetadata(info) {
+  const videoFormats = [];
+  const audioFormats = [];
+
+  if (info.formats && Array.isArray(info.formats)) {
+    const seenVideo = new Set();
+    const seenAudio = new Set();
+
+    // Video formats — must have both video AND height
+    info.formats
+      .filter(f => f.vcodec && f.vcodec !== 'none' && f.height && f.height > 0)
+      .sort((a, b) => (b.height || 0) - (a.height || 0))
+      .forEach(f => {
+        const key = `${f.height}-${f.vcodec?.split('.')[0]}`;
+        if (!seenVideo.has(key)) {
+          seenVideo.add(key);
+          const fps = Math.round(f.fps || 30);
+          const isHDR = ['HDR10', 'HDR', 'HLG', 'DV'].includes(f.dynamic_range);
+          videoFormats.push({
+            formatId: f.format_id,
+            ext: f.ext || 'mp4',
+            height: f.height,
+            width: f.width,
+            fps,
+            vcodec: f.vcodec?.split('.')[0] || '',
+            acodec: f.acodec,
+            filesize: f.filesize || f.filesize_approx || null,
+            tbr: Math.round(f.tbr || 0),
+            hdr: isHDR,
+            label: `${f.height}p${fps >= 60 ? ` ${fps}fps` : ''}${isHDR ? ' HDR' : ''}`
+          });
+        }
+      });
+
+    // Audio-only formats
+    info.formats
+      .filter(f => (!f.vcodec || f.vcodec === 'none') && f.acodec && f.acodec !== 'none' && f.abr)
+      .sort((a, b) => (b.abr || 0) - (a.abr || 0))
+      .forEach(f => {
+        const key = `${Math.round(f.abr || 0)}-${f.ext}`;
+        if (!seenAudio.has(key)) {
+          seenAudio.add(key);
+          audioFormats.push({
+            formatId: f.format_id,
+            ext: f.ext,
+            acodec: f.acodec?.split('.')[0] || '',
+            abr: Math.round(f.abr || 0),
+            filesize: f.filesize || f.filesize_approx || null,
+            label: `${Math.round(f.abr || 0)}kbps ${(f.ext || '').toUpperCase()}`
+          });
+        }
+      });
+  }
+
+  return {
+    id: info.id,
+    url: info.webpage_url || info.original_url || '',
+    title: info.title || 'Unknown',
+    author: info.uploader || info.channel || '',
+    channelUrl: info.channel_url || '',
+    thumbnail: info.thumbnail || '',
+    thumbnails: (info.thumbnails || []).slice(-3),
+    duration: info.duration || 0,
+    durationString: info.duration_string || '',
+    viewCount: info.view_count || 0,
+    likeCount: info.like_count || 0,
+    uploadDate: info.upload_date || '',
+    description: (info.description || '').slice(0, 500),
+    isLive: info.is_live || false,
+    isPlaylist: !!(info.playlist_id),
+    videoFormats,
+    audioFormats,
+    chapters: info.chapters || []
+  };
+}
+
+/**
+ * Build yt-dlp argument array for a download
+ */
+function buildDownloadArgs({ url, formatId, ext, outputPath, isAudio, audioBitrate, browser }) {
+  const args = [url];
+
+  if (isAudio) {
+    // Audio extraction
+    args.push('-f', 'bestaudio/best');
+    args.push('-x');
+    args.push('--audio-format', ext || 'mp3');
+    if (audioBitrate) {
+      args.push('--audio-quality', `${audioBitrate}k`);
+    }
+  } else if (formatId && formatId !== 'best' && formatId !== 'bestvideo') {
+    // Specific format requested — get best audio alongside it
+    args.push('-f', `${formatId}+bestaudio[ext=m4a]/${formatId}+bestaudio/best`);
+  } else {
+    // Best quality
+    args.push('-f', 'bestvideo+bestaudio/best');
+  }
+
+  if (!isAudio) {
+    args.push('--merge-output-format', ext || 'mp4');
+  }
+
+  if (browser && browser !== 'none') {
+    args.push('--cookies-from-browser', browser);
+  }
+
+  args.push('-o', outputPath);
+  args.push('--no-warnings');
+  args.push('--progress');
+  args.push('--newline');
+  args.push('-c'); // Resume/continue partial downloads
+  args.push('--no-check-certificates');
+
+  // FAST DOWNLOAD: Download concurrent fragments in parallel (DASH/HLS speedup)
+  args.push('--concurrent-fragments', '8');
+
+  // LOCAL FFMPEG LINKING: Explicitly pass downloaded local bin ffmpeg path to yt-dlp
+  const binDir = path.resolve(__dirname, '../../client/bin');
+  const localFfmpeg = path.join(binDir, process.platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg');
+  if (fs.existsSync(localFfmpeg)) {
+    args.push('--ffmpeg-location', binDir);
+  }
+
+  return args;
+}
+
+/**
+ * Start a download — returns an EventEmitter with .kill() method
+ */
+function sanitizeFilename(filename) {
+  if (!filename) return 'download';
+  return filename
+    .replace(/[\\/:*?"<>|]/g, '_')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 150);
+}
+
+function download({ id, url, title, formatId, ext, isAudio, audioBitrate, downloadPath, browser }) {
+  const emitter = new EventEmitter();
+  const targetDir = downloadPath ? path.resolve(downloadPath) : DOWNLOAD_DIR;
+
+  // Ensure target folder exists
+  if (!fs.existsSync(targetDir)) {
+    try {
+      fs.mkdirSync(targetDir, { recursive: true });
+    } catch (e) {
+      console.error(`[yt-dlp] Failed to create custom download directory: ${e.message}`);
+    }
+  }
+
+  const filenameTemplate = downloadPath 
+    ? `${sanitizeFilename(title || id)}.%(ext)s`
+    : `${id}.%(ext)s`;
+
+  const outputTemplate = path.join(targetDir, filenameTemplate);
+
+  const args = buildDownloadArgs({
+    url,
+    formatId: formatId && formatId !== 'best' ? formatId : null,
+    ext,
+    outputPath: outputTemplate,
+    isAudio,
+    audioBitrate,
+    browser
+  });
+
+  console.log(`[yt-dlp] Starting download ${id}:`, args.join(' '));
+
+  let ytDlpProcess = null;
+  let killed = false;
+
+  try {
+    ytDlpProcess = ytDlpWrap.exec(args);
+
+    ytDlpProcess.on('progress', (progressData) => {
+      if (progressData.percent !== undefined) {
+        emitter.emit('progress', {
+          type: 'progress',
+          percent: parseFloat(progressData.percent) || 0,
+          totalSize: progressData.totalSize || '',
+          speed: progressData.currentSpeed || '',
+          eta: progressData.eta || 'N/A'
+        });
+      }
+    });
+
+    ytDlpProcess.on('youtubeDlEvent', (eventType, eventData) => {
+      if (eventType === 'download') {
+        const parsed = parseProgressLine(eventData);
+        if (parsed) emitter.emit('progress', parsed);
+      } else if (eventType === 'Merger' || eventType === 'merger') {
+        emitter.emit('progress', { type: 'merging' });
+      } else if (eventType === 'ExtractAudio' || eventType === 'ffmpeg') {
+        emitter.emit('progress', { type: 'converting' });
+      }
+    });
+
+    ytDlpProcess.on('error', (err) => {
+      if (!killed) {
+        console.error(`[yt-dlp] Error for ${id}:`, err.message || err);
+        emitter.emit('error', new Error(err.message || String(err)));
+      }
+    });
+
+    ytDlpProcess.on('close', (code) => {
+      if (killed) return;
+
+      if (code === 0 || code === null) {
+        let outputFile = null;
+        try {
+          const prefix = downloadPath ? sanitizeFilename(title || id) : id;
+          const files = fs.readdirSync(targetDir)
+            .filter(f => f.startsWith(prefix))
+            .filter(f => !f.endsWith('.part') && !f.endsWith('.ytdl'))
+            .map(f => ({
+              name: f,
+              path: path.join(targetDir, f),
+              stat: fs.statSync(path.join(targetDir, f))
+            }))
+            .sort((a, b) => b.stat.mtime - a.stat.mtime);
+
+          if (files.length > 0) outputFile = files[0].path;
+        } catch (e) {
+          console.error('[yt-dlp] Error finding output file:', e.message);
+        }
+
+        console.log(`[yt-dlp] Completed ${id} → ${outputFile}`);
+        emitter.emit('complete', { filePath: outputFile });
+      } else {
+        const err = new Error(`yt-dlp exited with code ${code}`);
+        emitter.emit('error', err);
+      }
+    });
+
+    emitter.kill = () => {
+      killed = true;
+      if (ytDlpProcess && typeof ytDlpProcess.kill === 'function') {
+        ytDlpProcess.kill();
+      }
+    };
+
+  } catch (err) {
+    console.error(`[yt-dlp] Failed to start ${id}:`, err.message);
+    emitter.emit('error', err);
+    emitter.kill = () => {};
+  }
+
+  return emitter;
+}
+
+/**
+ * Search YouTube for a query using flat-playlist dump
+ */
+async function searchYouTube(query, limit = 6, country = null) {
+  try {
+    const args = [
+      `ytsearch${limit}:${query}`,
+      '--flat-playlist',
+      '--dump-json',
+      '--no-warnings',
+      '--no-check-certificates'
+    ];
+
+    if (country) {
+      args.push('--geo-bypass-country', country);
+    }
+
+    const rawOutput = await ytDlpWrap.execPromise(args);
+    const lines = rawOutput.trim().split('\n').filter(l => l.trim());
+    return lines.map(line => {
+      try {
+        const r = JSON.parse(line);
+        return {
+          id: r.id,
+          title: r.title || 'Unknown Title',
+          author: r.uploader || r.channel || 'Unknown Artist',
+          url: r.url || `https://www.youtube.com/watch?v=${r.id}`,
+          duration: r.duration || 0,
+          thumbnail: r.thumbnails?.[0]?.url || `https://i.ytimg.com/vi/${r.id}/mqdefault.jpg`
+        };
+      } catch {
+        return null;
+      }
+    }).filter(Boolean);
+  } catch (err) {
+    throw new Error(`Search failed: ${err.message || String(err)}`);
+  }
+}
+
+/**
+ * Get direct streaming audio URL for a video ID
+ */
+async function getStreamUrl(videoId, browser) {
+  try {
+    const args = [
+      '-f', 'bestaudio/best',
+      '-g',
+      `https://www.youtube.com/watch?v=${videoId}`,
+      '--no-check-certificates'
+    ];
+    if (browser && browser !== 'none') {
+      args.push('--cookies-from-browser', browser);
+    }
+    const rawOutput = await ytDlpWrap.execPromise(args);
+    return rawOutput.trim();
+  } catch (err) {
+    if (browser && browser !== 'none') {
+      console.warn(`[yt-dlp] Stream extraction with cookies (${browser}) failed. Retrying without cookies... Error: ${err.message}`);
+      return getStreamUrl(videoId, 'none');
+    }
+    throw new Error(`Stream extraction failed: ${err.message || String(err)}`);
+  }
+}
+
+/**
+ * Get direct streaming video URL for a video ID
+ */
+async function getVideoStreamUrl(videoId, formatId, browser) {
+  try {
+    const formatSpec = formatId ? formatId : 'best[ext=mp4]/best';
+    const args = [
+      '-f', formatSpec,
+      '-g',
+      `https://www.youtube.com/watch?v=${videoId}`,
+      '--no-check-certificates'
+    ];
+    if (browser && browser !== 'none') {
+      args.push('--cookies-from-browser', browser);
+    }
+    const rawOutput = await ytDlpWrap.execPromise(args);
+    return rawOutput.trim();
+  } catch (err) {
+    if (browser && browser !== 'none') {
+      console.warn(`[yt-dlp] Video stream extraction with cookies (${browser}) failed. Retrying without cookies... Error: ${err.message}`);
+      return getVideoStreamUrl(videoId, formatId, 'none');
+    }
+    throw new Error(`Video stream extraction failed: ${err.message || String(err)}`);
+  }
+}
+
+/**
+ * Get yt-dlp version
+ */
+async function getVersion() {
+  try {
+    return await ytDlpWrap.getVersion();
+  } catch {
+    return 'unknown';
+  }
+}
+
+module.exports = {
+  ensureBinary,
+  analyzeUrl,
+  analyzePlaylist,
+  formatMetadata,
+  download,
+  getVersion,
+  searchYouTube,
+  getStreamUrl,
+  getVideoStreamUrl,
+  DOWNLOAD_DIR,
+  TEMP_DIR
+};

@@ -1,0 +1,364 @@
+<!DOCTYPE html><html class="light" lang="en"><head>
+<meta charset="utf-8">
+<meta content="width=device-width, initial-scale=1.0" name="viewport">
+<title>YT-Sonic | Operations Center</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+        .neumorphic-convex {
+            box-shadow: -8px -8px 16px #FFFFFF, 8px 8px 16px #D1D9E6;
+        }
+        .neumorphic-concave {
+            box-shadow: inset 4px 4px 8px #D1D9E6, inset -4px -4px 8px #FFFFFF;
+        }
+        .neumorphic-convex-sm {
+            box-shadow: -4px -4px 8px #FFFFFF, 4px 4px 8px #D1D9E6;
+        }
+        .neumorphic-inset-glow {
+            box-shadow: inset 4px 4px 8px #D1D9E6, inset -4px -4px 8px #FFFFFF, 0 0 8px rgba(0, 104, 117, 0.2);
+        }
+        body {
+            background-color: #fcf8f8;
+            font-family: 'Inter', sans-serif;
+            overflow-x: hidden;
+        }
+        .vibrant-gradient-text {
+            background: linear-gradient(to right, #006875, #aa00a5, #ff007a);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+    </style>
+<script id="tailwind-config">
+        tailwind.config = {
+          darkMode: "class",
+          theme: {
+            extend: {
+              "colors": {
+                      "surface-variant": "#e5e2e1",
+                      "on-surface-variant": "#44474a",
+                      "surface-container-high": "#ebe7e7",
+                      "surface-bright": "#fcf8f8",
+                      "primary-fixed-dim": "#c4c7ca",
+                      "tertiary": "#aa00a5",
+                      "on-tertiary-fixed": "#390036",
+                      "on-primary-fixed": "#191c1e",
+                      "primary": "#5c5f61",
+                      "error": "#ba1a1a",
+                      "tertiary-fixed": "#ffd7f4",
+                      "secondary": "#006875",
+                      "on-primary-fixed-variant": "#44474a",
+                      "on-secondary": "#ffffff",
+                      "surface-dim": "#dcd9d9",
+                      "tertiary-fixed-dim": "#ffabf0",
+                      "primary-fixed": "#e0e3e6",
+                      "surface-container-highest": "#e5e2e1",
+                      "outline-variant": "#c4c7c9",
+                      "on-primary": "#ffffff",
+                      "secondary-fixed-dim": "#00daf3",
+                      "on-error": "#ffffff",
+                      "tertiary-container": "#ffedf7",
+                      "inverse-surface": "#313030",
+                      "secondary-container": "#00e3fd",
+                      "background": "#fcf8f8",
+                      "outline": "#74777a",
+                      "surface-container": "#f1eded",
+                      "surface-tint": "#5c5f61",
+                      "surface-container-low": "#f6f3f2",
+                      "on-primary-container": "#6b6e71",
+                      "on-secondary-fixed": "#001f24",
+                      "surface-container-lowest": "#ffffff",
+                      "inverse-on-surface": "#f3f0ef",
+                      "on-tertiary-container": "#c400be",
+                      "secondary-fixed": "#9cf0ff",
+                      "error-container": "#ffdad6",
+                      "on-error-container": "#93000a",
+                      "on-secondary-fixed-variant": "#004f58",
+                      "on-tertiary": "#ffffff",
+                      "surface": "#fcf8f8",
+                      "on-background": "#1c1b1c",
+                      "on-surface": "#1c1b1c",
+                      "on-tertiary-fixed-variant": "#82007e",
+                      "inverse-primary": "#c4c7ca",
+                      "primary-container": "#f0f2f5",
+                      "on-secondary-container": "#00616d"
+              },
+              "spacing": {
+                      "gutter": "24px",
+                      "md": "24px",
+                      "margin": "32px",
+                      "lg": "48px",
+                      "sm": "12px",
+                      "xl": "80px",
+                      "base": "8px",
+                      "xs": "4px"
+              },
+              "fontFamily": {
+                      "headline-lg": ["Inter"],
+                      "headline-xl": ["Inter"],
+                      "body-lg": ["Inter"],
+                      "label-sm": ["Inter"],
+                      "body-md": ["Inter"],
+                      "headline-md": ["Inter"],
+                      "label-bold": ["Inter"]
+              },
+              "fontSize": {
+                      "headline-lg": ["32px", {"lineHeight": "1.2", "letterSpacing": "-0.02em", "fontWeight": "700"}],
+                      "headline-xl": ["48px", {"lineHeight": "1.1", "letterSpacing": "-0.04em", "fontWeight": "800"}],
+                      "body-lg": ["18px", {"lineHeight": "1.6", "fontWeight": "400"}],
+                      "label-sm": ["12px", {"lineHeight": "1.2", "fontWeight": "500"}],
+                      "body-md": ["16px", {"lineHeight": "1.5", "fontWeight": "400"}],
+                      "headline-md": ["24px", {"lineHeight": "1.3", "fontWeight": "700"}],
+                      "label-bold": ["14px", {"lineHeight": "1.2", "letterSpacing": "0.02em", "fontWeight": "600"}]
+              }
+            },
+          },
+        }
+      </script>
+</head>
+<body class="bg-background text-on-surface">
+<div class="flex min-h-screen">
+<!-- SideNavBar Component -->
+<aside class="hidden md:flex flex-col p-md bg-background h-screen w-64 border-r-0 shadow-[-8px_-8px_16px_#FFFFFF,8px_8px_16px_#D1D9E6] sticky top-0">
+<div class="mb-lg">
+<h1 class="font-headline-md text-headline-md font-bold text-tertiary">YT-Sonic</h1>
+<p class="font-label-sm text-label-sm text-on-surface-variant">YT-Downloader</p>
+</div>
+<nav class="flex-grow space-y-6">
+<a class="flex items-center gap-4 p-3 font-body-md text-on-surface-variant hover:shadow-[-4px_-4px_8px_#FFFFFF,4px_4px_8px_#D1D9E6] transition-all rounded-xl" href="#">
+<span class="material-symbols-outlined" data-icon="download">download</span>
+<span class="">Downloader</span>
+</a>
+<a class="flex items-center gap-4 p-3 text-secondary font-label-bold bg-background shadow-[inset_4px_4px_8px_#D1D9E6,inset_-4px_-4px_8px_#FFFFFF] rounded-xl" href="#">
+<span class="material-symbols-outlined" data-icon="list_alt">list_alt</span>
+<span class="">Queue</span>
+</a>
+<a class="flex items-center gap-4 p-3 font-body-md text-on-surface-variant hover:shadow-[-4px_-4px_8px_#FFFFFF,4px_4px_8px_#D1D9E6] transition-all rounded-xl" href="#">
+<span class="material-symbols-outlined" data-icon="library_music">library_music</span>
+<span class="">Music Library</span>
+</a>
+</nav>
+<div class="mt-auto pt-lg">
+<button class="w-full py-4 px-2 font-label-bold text-white bg-gradient-to-br from-secondary to-tertiary rounded-xl shadow-[-4px_-4px_8px_#FFFFFF,4px_4px_8px_#D1D9E6] hover:scale-105 active:scale-95 transition-all">
+                    Upgrade to Pro
+                </button>
+<div class="mt-6 flex items-center gap-3 p-2 rounded-xl">
+<div class="w-10 h-10 rounded-full bg-surface-container shadow-[-4px_-4px_8px_#FFFFFF,4px_4px_8px_#D1D9E6] overflow-hidden">
+<img alt="User Profile" class="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDRy9XbR2WIOs2FYNDE8gcbw__fzkbOeMiF4b3xTUjStNa9nps2iZoU0_2E4sX9lkTU-g24mmj6qZuuMgObaGarTyswJkB4oFml_oI-JmAH94GqzQR7Ql0bqF3JujagiXnRIy-70-YU0g1F3F3tDeAiKD5OmH1ceffwmk-iW6g0_z9zJ0xOIJIvgbem6P1yUzzp_tPci_qazEZqhacqhh-plghnSusXTdfSJkty42yd1_sg_BQ1Uhvu9M8dm3bfSrkmw91qQ6iX53VV">
+</div>
+<div class="flex-grow">
+<p class="text-label-bold">Alex Rivera</p>
+<p class="text-[10px] text-on-surface-variant">Pro Plan</p>
+</div>
+</div>
+</div>
+</aside>
+<main class="flex-grow p-margin md:p-lg pb-32">
+<!-- Top Header Area -->
+<header class="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-lg">
+<div>
+<h2 class="font-headline-xl text-headline-xl vibrant-gradient-text uppercase tracking-tight">Operations Center</h2>
+<p class="font-body-md text-on-surface-variant mt-2">Manage your high-speed sonic streams in real-time.</p>
+</div>
+<div class="flex items-center gap-4">
+<button class="flex items-center gap-2 px-6 py-3 font-label-bold text-on-surface-variant bg-background rounded-2xl shadow-[-6px_-6px_12px_#FFFFFF,6px_6px_12px_#D1D9E6] hover:shadow-[-2px_-2px_6px_#FFFFFF,2px_2px_6px_#D1D9E6] active:shadow-[inset_4px_4px_8px_#D1D9E6,inset_-4px_-4px_8px_#FFFFFF] transition-all">
+<span class="material-symbols-outlined" data-icon="pause_circle">pause_circle</span>
+                        Pause All
+                    </button>
+<button class="flex items-center gap-2 px-6 py-3 font-label-bold text-secondary bg-background rounded-2xl shadow-[-6px_-6px_12px_#FFFFFF,6px_6px_12px_#D1D9E6] hover:shadow-[-2px_-2px_6px_#FFFFFF,2px_2px_6px_#D1D9E6] active:shadow-[inset_4px_4px_8px_#D1D9E6,inset_-4px_-4px_8px_#FFFFFF] transition-all">
+<span class="material-symbols-outlined" data-icon="play_arrow">play_arrow</span>
+                        Resume All
+                    </button>
+</div>
+</header>
+<!-- Stats Grid -->
+<section class="grid grid-cols-2 lg:grid-cols-4 gap-gutter mb-lg">
+<div class="p-6 rounded-3xl neumorphic-convex flex flex-col items-center justify-center text-center">
+<span class="text-headline-lg font-black vibrant-gradient-text">12</span>
+<span class="font-label-sm text-on-surface-variant uppercase tracking-widest mt-2">Active</span>
+</div>
+<div class="p-6 rounded-3xl neumorphic-convex flex flex-col items-center justify-center text-center">
+<span class="text-headline-lg font-black vibrant-gradient-text">45</span>
+<span class="font-label-sm text-on-surface-variant uppercase tracking-widest mt-2">Queued</span>
+</div>
+<div class="p-6 rounded-3xl neumorphic-convex flex flex-col items-center justify-center text-center">
+<span class="text-headline-lg font-black vibrant-gradient-text">03</span>
+<span class="font-label-sm text-on-surface-variant uppercase tracking-widest mt-2">Paused</span>
+</div>
+<div class="p-6 rounded-3xl neumorphic-convex flex flex-col items-center justify-center text-center">
+<span class="text-headline-lg font-black text-[#00d084] vibrant-gradient-text">892</span>
+<span class="font-label-sm text-on-surface-variant uppercase tracking-widest mt-2">Completed</span>
+</div>
+</section>
+<!-- Performance Bar -->
+<section class="mb-lg p-6 rounded-3xl neumorphic-concave flex flex-wrap gap-8 items-center justify-around border border-white/40">
+<div class="flex items-center gap-3">
+<div class="w-12 h-12 flex items-center justify-center rounded-full bg-background shadow-[-4px_-4px_8px_#FFFFFF,4px_4px_8px_#D1D9E6]">
+<span class="material-symbols-outlined text-secondary" data-icon="speed">speed</span>
+</div>
+<div>
+<p class="text-label-sm text-on-surface-variant">Avg Speed</p>
+<p class="font-label-bold text-headline-md">84.2 MB/s</p>
+</div>
+</div>
+<div class="h-10 w-px bg-outline-variant/30 hidden md:block"></div>
+<div class="flex items-center gap-3">
+<div class="w-12 h-12 flex items-center justify-center rounded-full bg-background shadow-[-4px_-4px_8px_#FFFFFF,4px_4px_8px_#D1D9E6]">
+<span class="material-symbols-outlined text-tertiary" data-icon="timer">timer</span>
+</div>
+<div>
+<p class="text-label-sm text-on-surface-variant">Estimated Completion</p>
+<p class="font-label-bold text-headline-md">14m 22s</p>
+</div>
+</div>
+<div class="h-10 w-px bg-outline-variant/30 hidden md:block"></div>
+<div class="flex items-center gap-3">
+<div class="w-12 h-12 flex items-center justify-center rounded-full bg-background shadow-[-4px_-4px_8px_#FFFFFF,4px_4px_8px_#D1D9E6]">
+<span class="material-symbols-outlined text-primary" data-icon="cloud_download">cloud_download</span>
+</div>
+<div>
+<p class="text-label-sm text-on-surface-variant">Total Data</p>
+<p class="font-label-bold text-headline-md">1.2 TB</p>
+</div>
+</div>
+</section>
+<!-- Queue List -->
+<section class="space-y-6">
+<div class="flex items-center justify-between px-2">
+<h3 class="font-headline-md text-headline-md">Current Queue</h3>
+<div class="flex items-center gap-2 neumorphic-concave rounded-full px-4 py-2">
+<span class="material-symbols-outlined text-on-surface-variant text-sm" data-icon="search">search</span>
+<input class="bg-transparent border-none focus:ring-0 text-body-md w-40" placeholder="Filter downloads..." type="text">
+</div>
+</div>
+<!-- Download Card 1 (Active) -->
+<div class="p-6 rounded-3xl neumorphic-convex flex flex-col md:flex-row items-center gap-6 group hover:translate-y-[-4px] transition-transform duration-300">
+<div class="w-20 h-20 rounded-2xl neumorphic-concave flex items-center justify-center shrink-0">
+<img alt="Audio File" class="w-12 h-12 opacity-80" data-alt="A futuristic 3D icon of a glowing audio file format floating in a soft-lit neumorphic environment. The icon has semi-transparent glass textures with neon pink accents, representing high-quality music data. The background is a clean, bright, and modern surface with soft, diffused shadows." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAgv5ySY7cZIP3daSVDbquBc2x0RYvRC1nfj5pD3erxPcw_-kk0UV0giC4SiYruzyd_4_IwkCiuO1NGs76tZOUsSaPZtSg9AlIhP1-QtDDMQFSQTRsJ13FgHopxM3jvgBcyluTOuTcMHAN_dXT0XTfp3hlUFCxWBkLsep8pjQEnGd5Oj0-C3DX4JIGS3T9z4LqLm7CDv2kz6VFoy8NjNhPL36keftPVxECuAB7jDjk5xbePy5jKE3_RmU-IgtL2nFtHzbUZpBpBpkze">
+</div>
+<div class="flex-grow w-full">
+<div class="flex items-start justify-between mb-2">
+<div>
+<h4 class="font-label-bold text-body-lg">Midnight_Jazz_Metropolis_Full_Album_2024.zip</h4>
+<p class="text-label-sm text-on-surface-variant mt-1">456 MB • 24.5 MB/s • 00:12 left</p>
+</div>
+<div class="flex items-center gap-2">
+<button class="w-10 h-10 flex items-center justify-center rounded-full bg-background shadow-[-3px_-3px_6px_#FFFFFF,3px_3px_6px_#D1D9E6] hover:scale-110 active:shadow-[inset_2px_2px_4px_#D1D9E6] transition-all">
+<span class="material-symbols-outlined text-on-surface-variant" data-icon="pause">pause</span>
+</button>
+<button class="w-10 h-10 flex items-center justify-center rounded-full bg-background shadow-[-3px_-3px_6px_#FFFFFF,3px_3px_6px_#D1D9E6] hover:scale-110 active:shadow-[inset_2px_2px_4px_#D1D9E6] transition-all">
+<span class="material-symbols-outlined text-error" data-icon="close">close</span>
+</button>
+</div>
+</div>
+<div class="w-full h-3 bg-background neumorphic-concave rounded-full mt-4 relative overflow-hidden">
+<div class="absolute top-0 left-0 h-full bg-gradient-to-r from-secondary to-tertiary rounded-full shadow-[0_0_8px_rgba(0,104,117,0.5)]" style="width: 65%;"></div>
+</div>
+</div>
+</div>
+<!-- Download Card 2 (Queued) -->
+<div class="p-6 rounded-3xl neumorphic-convex flex flex-col md:flex-row items-center gap-6 group opacity-80">
+<div class="w-20 h-20 rounded-2xl neumorphic-concave flex items-center justify-center shrink-0">
+<img alt="Video File" class="w-12 h-12 opacity-60" data-alt="A stylized 3D video file icon rendered in a soft-touch material. The icon features a play symbol and filmstrip details with bright electric blue highlights. It is presented in a bright minimalist room with subtle directional lighting creating soft, realistic shadows on a white surface." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCS9fyjSNiPrHCMRAU79IFrBlWfp5AThsa2fA_qcwPwbIIyUxbui0jyr7vOGFdke2zrySsQVF_anRG1JgBKalPDQAuRYjBaUoBqef2j8p7hMXCHoi6uW4QME5c0ScwkKGoCHll9h0M3bEYZe_1PSsYsmeZeDa4uUzIZHmKg5elorrdvfXIPzYThPSXM0SdWazIXeS4QaZLGx_fy5ufs73-LI0Y6n_3a4Inhz2zHtxVl5F70UKsg_L83ZtZkgj6tWBTIRqdbNfK_1Je0">
+</div>
+<div class="flex-grow w-full">
+<div class="flex items-start justify-between mb-2">
+<div>
+<h4 class="font-label-bold text-body-lg">Cinematic_Vistas_Tokyo_4K_Raw.mov</h4>
+<p class="text-label-sm text-on-surface-variant mt-1">4.2 GB • Queued • Waiting for slot</p>
+</div>
+<div class="flex items-center gap-2">
+<button class="w-10 h-10 flex items-center justify-center rounded-full bg-background shadow-[-3px_-3px_6px_#FFFFFF,3px_3px_6px_#D1D9E6] hover:scale-110 active:shadow-[inset_2px_2px_4px_#D1D9E6] transition-all">
+<span class="material-symbols-outlined text-secondary" data-icon="play_arrow">play_arrow</span>
+</button>
+<button class="w-10 h-10 flex items-center justify-center rounded-full bg-background shadow-[-3px_-3px_6px_#FFFFFF,3px_3px_6px_#D1D9E6] hover:scale-110 active:shadow-[inset_2px_2px_4px_#D1D9E6] transition-all">
+<span class="material-symbols-outlined text-on-surface-variant" data-icon="drag_handle">drag_handle</span>
+</button>
+</div>
+</div>
+<div class="w-full h-3 bg-background neumorphic-concave rounded-full mt-4"></div>
+</div>
+</div>
+<!-- Download Card 3 (Active) -->
+<div class="p-6 rounded-3xl neumorphic-convex flex flex-col md:flex-row items-center gap-6 group hover:translate-y-[-4px] transition-transform duration-300">
+<div class="w-20 h-20 rounded-2xl neumorphic-concave flex items-center justify-center shrink-0">
+<img alt="Package File" class="w-12 h-12 opacity-80" data-alt="A modern 3D software package icon designed with clean lines and a vibrant neon green accent glow. The package box appears to be made of a matte, soft-touch white material. It is showcased in a high-key studio environment with soft shadows and a professional, tech-focused aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBrSapxdK6Re-jVXe86daYyOcmUVwGZOcUC5CJfVvuMq_jcM0aJCU1F3HCT6sTeAYH8IBfR58ut9nqijNbjfkeDWWGvXFYZYlXguNTJzqHHo6TWsMSW9MPAhwAUFIvtaxbvM6hkp-KuxpKriVWrUcZUylMRdV-HSsbTA2Lz4qyQGsrxO4Jkv1i-TBNCUHV8evqHSR27NP3jqvy12gKr7sgS7QWuWTwtpioRnrXGxEV6IcB4wK_iI24aGRhH7zw-3DifJDL-wJ0PJX4K">
+</div>
+<div class="flex-grow w-full">
+<div class="flex items-start justify-between mb-2">
+<div>
+<h4 class="font-label-bold text-body-lg">Sound_Engine_Pro_Update_v2.0.1.dmg</h4>
+<p class="text-label-sm text-on-surface-variant mt-1">1.8 GB • 12.1 MB/s • 01:45 left</p>
+</div>
+<div class="flex items-center gap-2">
+<button class="w-10 h-10 flex items-center justify-center rounded-full bg-background shadow-[-3px_-3px_6px_#FFFFFF,3px_3px_6px_#D1D9E6] hover:scale-110 active:shadow-[inset_2px_2px_4px_#D1D9E6] transition-all">
+<span class="material-symbols-outlined text-on-surface-variant" data-icon="pause">pause</span>
+</button>
+<button class="w-10 h-10 flex items-center justify-center rounded-full bg-background shadow-[-3px_-3px_6px_#FFFFFF,3px_3px_6px_#D1D9E6] hover:scale-110 active:shadow-[inset_2px_2px_4px_#D1D9E6] transition-all">
+<span class="material-symbols-outlined text-error" data-icon="close">close</span>
+</button>
+</div>
+</div>
+<div class="w-full h-3 bg-background neumorphic-concave rounded-full mt-4 relative overflow-hidden">
+<div class="absolute top-0 left-0 h-full bg-gradient-to-r from-secondary to-[#00d084] rounded-full shadow-[0_0_8px_rgba(0,208,132,0.5)]" style="width: 32%;"></div>
+</div>
+</div>
+</div>
+</section>
+</main>
+</div>
+<!-- BottomNavBar (Player Controls) - Shown on all mobile, hidden on web side logic handled by tailwind -->
+<nav class="fixed bottom-0 left-0 w-full z-50 flex items-center justify-around px-md pb-6 bg-background h-24 rounded-t-3xl shadow-[0px_-8px_16px_#D1D9E6] md:hidden">
+<button class="text-on-surface-variant p-2 hover:text-primary active:scale-95 transition-transform flex flex-col items-center">
+<span class="material-symbols-outlined" data-icon="skip_previous">skip_previous</span>
+<span class="text-[10px] mt-1">Previous</span>
+</button>
+<button class="text-tertiary shadow-[inset_4px_4px_8px_#D1D9E6,inset_-4px_-4px_8px_#FFFFFF] p-3 rounded-full active:scale-95 transition-transform flex flex-col items-center">
+<span class="material-symbols-outlined text-3xl" data-icon="play_circle" style="font-variation-settings: 'FILL' 1;">play_circle</span>
+</button>
+<button class="text-on-surface-variant p-2 hover:text-primary active:scale-95 transition-transform flex flex-col items-center">
+<span class="material-symbols-outlined" data-icon="skip_next">skip_next</span>
+<span class="text-[10px] mt-1">Next</span>
+</button>
+<button class="text-on-surface-variant p-2 hover:text-primary active:scale-95 transition-transform flex flex-col items-center">
+<span class="material-symbols-outlined" data-icon="queue_music">queue_music</span>
+<span class="text-[10px] mt-1">Queue</span>
+</button>
+</nav>
+<!-- FAB for adding new downloads -->
+<button class="fixed bottom-28 right-8 md:bottom-12 md:right-12 w-16 h-16 rounded-full flex items-center justify-center bg-gradient-to-br from-secondary to-tertiary text-white shadow-[0_12px_24px_rgba(0,104,117,0.4)] hover:scale-110 active:scale-90 transition-all z-40">
+<span class="material-symbols-outlined text-3xl" data-icon="add">add</span>
+</button>
+<script>
+        // Micro-interactions and subtle effects
+        document.querySelectorAll('.neumorphic-convex').forEach(card => {
+            card.addEventListener('mouseenter', () => {
+                card.style.transform = 'translateY(-2px)';
+                card.style.boxShadow = '-12px -12px 20px #FFFFFF, 12px 12px 20px #D1D9E6';
+            });
+            card.addEventListener('mouseleave', () => {
+                card.style.transform = 'translateY(0)';
+                card.style.boxShadow = '-8px -8px 16px #FFFFFF, 8px 8px 16px #D1D9E6';
+            });
+        });
+
+        // Toggle Active State logic for Nav links
+        const navLinks = document.querySelectorAll('aside nav a');
+        navLinks.forEach(link => {
+            link.addEventListener('click', (e) => {
+                navLinks.forEach(l => {
+                    l.classList.remove('text-secondary', 'font-label-bold', 'bg-background', 'shadow-[inset_4px_4px_8px_#D1D9E6,inset_-4px_-4px_8px_#FFFFFF]');
+                    l.classList.add('text-on-surface-variant', 'font-body-md');
+                });
+                link.classList.remove('text-on-surface-variant', 'font-body-md');
+                link.classList.add('text-secondary', 'font-label-bold', 'bg-background', 'shadow-[inset_4px_4px_8px_#D1D9E6,inset_-4px_-4px_8px_#FFFFFF]');
+            });
+        });
+    </script>
+
+
+</body></html>
