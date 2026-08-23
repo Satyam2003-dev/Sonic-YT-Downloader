@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark" class="dark">
+<html lang="en" data-theme="dark-orange-red" class="dark-orange-red">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>YT-Sonic | Harvester & Downloader Operations</title>
+  <title>Sonic | YT Downloader</title>
   <meta name="description" content="YT-Sonic — Premium Neumorphic media downloader and music harvester. High-fidelity audio and ultra-HD video extraction.">
 
   <!-- Google Material Symbols Outlined -->
@@ -11,15 +11,14 @@
   <!-- FontAwesome for social icons -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
   
-  <link rel="stylesheet" href="styles.css?v=14">
+  <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 
-  <!-- Mobile Top Header -->
   <header class="mobile-header" aria-label="Mobile Navigation Header">
     <button class="mobile-menu-btn material-symbols-outlined" id="mobileMenuBtn" aria-label="Open Sidebar Menu">menu</button>
-    <div class="brand-title brand-title-gradient">YT-Sonic</div>
-    <button class="mobile-menu-btn material-symbols-outlined" id="mobileThemeToggle" aria-label="Toggle Theme">light_mode</button>
+    <div class="brand-title brand-title-gradient">Sonic</div>
+    <button class="mobile-menu-btn material-symbols-outlined" id="mobileThemeToggle" aria-label="Toggle Theme">palette</button>
   </header>
 
   <div class="app-container">
@@ -30,7 +29,7 @@
     <aside class="sidebar" id="sidebarMenu">
       <!-- Logo / Branding -->
       <div class="brand">
-        <div class="brand-title brand-title-gradient">YT-Sonic</div>
+        <div class="brand-title brand-title-gradient">Sonic</div>
         <div class="brand-subtitle">YT-Downloader</div>
       </div>
 
@@ -45,10 +44,7 @@
           <span>Queue</span>
           <span class="badge" id="queueBadge" style="display: none;">0</span>
         </button>
-        <button class="nav-item" data-section="music">
-          <span class="material-symbols-outlined">library_music</span>
-          <span>Music Explorer</span>
-        </button>
+
         <button class="nav-item" data-section="history">
           <span class="material-symbols-outlined">history</span>
           <span>History</span>
@@ -67,11 +63,19 @@
           <span id="serverStatusLabel">Connecting...</span>
         </div>
 
-        <!-- Theme Toggle -->
-        <button class="theme-toggle-btn" id="sidebarThemeToggle">
-          <span class="material-symbols-outlined" id="themeToggleIcon">light_mode</span>
-          <span id="themeToggleLabel">Light Mode</span>
-        </button>
+        <!-- Theme Picker -->
+        <div class="theme-picker-wrap" id="themePicker">
+          <!-- Base Mode Row: Light / Dark / Super Dark -->
+          <div class="theme-base-row" id="themeBaseRow">
+            <button class="theme-base-btn" data-base="light" id="baseBtnLight" title="Light">☀ Light</button>
+            <button class="theme-base-btn active" data-base="dark" id="baseBtnDark" title="Dark">🌙 Dark</button>
+            <button class="theme-base-btn" data-base="super-dark" id="baseBtnSuperDark" title="Abyss">⬛ Abyss</button>
+          </div>
+          <!-- Gradient Swatches -->
+          <div class="theme-swatches" id="themeSwatches">
+            <!-- Injected by JS -->
+          </div>
+        </div>
       </div>
     </aside>
 
@@ -83,8 +87,8 @@
       <!-- ─── DOWNLOADER SECTION ─────────────────── -->
       <section id="section-downloader" class="section active" aria-label="Harvester Input Section">
         <div class="harvester-hero">
-          <h2 class="gradient-text">Harvester Core</h2>
-          <p>Extract, convert, and download ultra-HD media instantly using a premium Soft Touch interface.</p>
+          <h2 class="gradient-text">Downloader</h2>
+          <p>Paste a URL and instantly extract, convert, and save HD video or audio to your device.</p>
         </div>
 
         <!-- URL Input panel -->
@@ -315,13 +319,13 @@
       <!-- ─── QUEUE SECTION (DOWNLOAD MANAGER) ────── -->
       <section id="section-queue" class="section" aria-label="Operations Center Download Queue">
         <div>
-          <h1 class="section-title"><span class="gradient-text">Operations Center</span></h1>
-          <p class="section-desc">Manage, monitor, and regulate your high-speed media harvests in real time.</p>
+          <h1 class="section-title"><span class="gradient-text">Download Queue</span></h1>
+          <p class="section-desc">Monitor and manage your active, paused, and pending downloads in real time.</p>
         </div>
 
         <!-- Global Action Row -->
         <div class="neumorphic-panel" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
-          <div class="pagination-info" style="font-size: 1.1rem;">Harvester Engines Active</div>
+          <div class="pagination-info" style="font-size: 1.1rem;">Downloads Running</div>
           <div style="display: flex; gap: 16px;">
             <button class="btn-neumorphic" id="pauseAllBtn">
               <span class="material-symbols-outlined">pause_circle</span>
@@ -360,156 +364,19 @@
           <!-- Rendered dynamically -->
           <div class="empty-state">
             <span class="material-symbols-outlined empty-state-icon">satellite_dish</span>
-            <div class="empty-state-title">No Active Operations</div>
-            <div class="empty-state-desc">Paste a link and trigger analysis to populate the downloader queue.</div>
+            <div class="empty-state-title">No Downloads Yet</div>
+            <div class="empty-state-desc">Paste a link and click Analyze to start downloading.</div>
           </div>
         </div>
       </section>
 
-      <!-- ─── MUSIC EXPLORER SECTION ──────────────── -->
-      <section id="section-music" class="section" aria-label="Music Explorer Portal">
-        <!-- Header & Search -->
-        <div style="display: flex; flex-direction: column; gap: 8px;">
-          <h1 class="section-title"><span class="gradient-text">Music Explorer</span></h1>
-          <p class="section-desc">Search, stream, and harvest tracks directly from YouTube Music indexing.</p>
-        </div>
 
-        <!-- Search Input -->
-        <div class="neumorphic-panel">
-          <div class="harvester-search-box">
-            <div class="neumorphic-input-container">
-              <span class="material-symbols-outlined input-icon">search</span>
-              <input type="text" id="musicSearchInput" placeholder="Search tracks, artists, or albums..." autocomplete="off" />
-              <button class="btn-circle btn-circle-danger" id="musicSearchClearBtn" title="Clear Search" style="display: none;"><span class="material-symbols-outlined">close</span></button>
-            </div>
-            <button class="btn-neumorphic btn-primary" id="musicSearchBtn" style="min-width: 140px;">Search</button>
-          </div>
-        </div>
-
-        <!-- Grid Layout for Explorer -->
-        <div class="music-explorer-grid">
-          <!-- Left Feed: Playlists and Search Results -->
-          <div class="music-feed-panel">
-            <!-- Unified Music Feed (Trending / Search Results) -->
-            <div>
-              <div class="music-section-header">
-                <h3 class="music-section-title">
-                  <span class="material-symbols-outlined music-section-title-icon" id="musicListTitleIcon">trending_up</span>
-                  <span id="musicListTitleText">Trending Hits</span>
-                </h3>
-                <button class="btn-neumorphic" id="clearSearchResultsBtn" style="padding: 10px 20px; border-radius: 12px; font-size: 0.85rem; display: none;">Clear Results</button>
-              </div>
-              <div class="music-songs-grid" id="unifiedMusicGrid">
-                <div class="empty-state" style="grid-column: 1 / -1; padding: 40px 20px;">
-                  <span class="material-symbols-outlined empty-state-icon">library_music</span>
-                  <div class="empty-state-title">Explorer Feed Empty</div>
-                  <div class="empty-state-desc">Use the search indexer above to search YouTube Music tracks.</div>
-                </div>
-              </div>
-            </div>
-
-            <!-- Recommended Tracks block -->
-            <div id="similarTracksPanel" style="display: none;">
-              <div class="music-section-header">
-                <h3 class="music-section-title">
-                  <span class="material-symbols-outlined music-section-title-icon">auto_awesome</span>
-                  Recommended Tracks
-                </h3>
-              </div>
-              <div class="music-songs-grid" id="similarSongsList">
-                <!-- injected dynamically -->
-              </div>
-            </div>
-          </div>
-
-          <!-- Right Sidebar: Player Card + Details -->
-          <div class="music-sidebar-panel">
-            <!-- Premium Player Card -->
-            <div class="premium-music-player">
-              <div class="player-artwork-section">
-                <img src="https://github.com/ecemgo/mini-samples-great-tricks/assets/13468728/398875d0-9b9e-494a-8906-210aa3f777e0" alt="Album Cover" class="player-artwork-image" id="playerArtwork" />
-                <div class="player-source-badge">
-                  <i class="fa-brands fa-youtube"></i>
-                  <span>YOUTUBE STREAM</span>
-                </div>
-              </div>
-
-              <div class="player-metadata">
-                <div class="player-title" id="playerTitle">Ready to Stream</div>
-                <div class="player-artist" id="playerArtist">Select a track</div>
-              </div>
-
-              <!-- Seek Timeline -->
-              <div class="player-progress-area">
-                <input type="range" class="player-timeline-slider" id="playerSlider" value="0" min="0" max="100" aria-label="Seek track timeline" />
-                <div class="player-time-labels">
-                  <span id="playerCurTime">0:00</span>
-                  <span id="playerTotalTime">0:00</span>
-                </div>
-              </div>
-
-              <!-- Controls -->
-              <div class="player-controls-row">
-                <button class="player-extra-btn material-symbols-outlined" id="playerShuffle" title="Shuffle Mode">shuffle</button>
-                <div class="player-controls-main">
-                  <button class="btn-circle material-symbols-outlined" id="playerBackward" style="width: 48px; height: 48px; font-size: 24px;" title="Previous Track">skip_previous</button>
-                  <button class="btn-circle-large material-symbols-outlined" id="playerPlayPause" title="Play / Pause">play_arrow</button>
-                  <button class="btn-circle material-symbols-outlined" id="playerForward" style="width: 48px; height: 48px; font-size: 24px;" title="Next Track">skip_next</button>
-                </div>
-                <button class="player-extra-btn material-symbols-outlined" id="playerRepeat" title="Repeat Mode">repeat</button>
-              </div>
-
-              <!-- Volume & Actions -->
-              <div class="player-extra-controls">
-                <button class="player-extra-btn material-symbols-outlined" id="playerShareBtn" title="Share Track">share</button>
-                
-                <div class="volume-slider-wrapper">
-                  <span class="material-symbols-outlined" id="volumeIcon" style="font-size: 20px; color: var(--text-secondary);">volume_up</span>
-                  <input type="range" class="volume-slider" id="volumeSlider" value="80" min="0" max="100" aria-label="Adjust volume" />
-                </div>
-                
-                <button class="player-extra-btn material-symbols-outlined" id="playerDownloadBtn" title="Harvest Track">cloud_download</button>
-              </div>
-
-              <!-- Autoplay switch -->
-              <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid rgba(0,0,0,0.05); padding-top: 16px; font-size: 0.85rem; font-weight: 700; color: var(--text-secondary);">
-                <span>Autoplay Recommendations</span>
-                <input type="checkbox" id="autoplayToggle" style="width: 40px; height: 20px; accent-color: var(--accent-color); cursor: pointer;" aria-label="Toggle Autoplay Similar Songs" />
-              </div>
-
-              <!-- Embedded Share Panel -->
-              <div class="share-panel hidden" id="sharePanel">
-                <div style="font-size: 0.85rem; font-weight: 700; text-align: center; color: var(--text-secondary); margin-bottom: 8px;">Share track link</div>
-                <div class="share-options-row">
-                  <button class="share-icon-btn whatsapp" id="shareWhatsapp" title="Share on WhatsApp"><i class="fa-brands fa-whatsapp"></i></button>
-                  <button class="share-icon-btn telegram" id="shareTelegram" title="Share on Telegram"><i class="fa-brands fa-telegram"></i></button>
-                  <button class="share-icon-btn twitter" id="shareTwitter" title="Share on X / Twitter"><i class="fa-brands fa-x-twitter"></i></button>
-                  <button class="share-icon-btn copy" id="shareCopy" title="Copy Link"><span class="material-symbols-outlined">link</span></button>
-                </div>
-              </div>
-            </div>
-
-
-            <!-- Tags -->
-            <div class="neumorphic-panel">
-              <h3 style="font-weight: 800; font-size: 1.1rem; margin-bottom: 20px;">Browse Genres</h3>
-              <div class="tags-container" id="genresContainer">
-                <span class="music-tag active" data-genre="synthwave">Synthwave</span>
-                <span class="music-tag" data-genre="lofi">Lofi Chill</span>
-                <span class="music-tag" data-genre="future-bass">Future Bass</span>
-                <span class="music-tag" data-genre="minimalist">Minimalist</span>
-                <span class="music-tag" data-genre="indie">Indie Folk</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
 
       <!-- ─── DOWNLOAD HISTORY SECTION ────────────── -->
       <section id="section-history" class="section" aria-label="Harvested Files History logs">
         <div style="display: flex; flex-direction: column; gap: 8px;">
-          <h1 class="section-title"><span class="gradient-text">Harvest History</span></h1>
-          <p class="section-desc">Explore, export, and delete logs of completed media extractions.</p>
+          <h1 class="section-title"><span class="gradient-text">History</span></h1>
+          <p class="section-desc">Browse, search, and export your completed downloads.</p>
         </div>
 
         <!-- Filter Row -->
@@ -527,7 +394,7 @@
             </select>
 
             <select class="select-neumorphic" id="historySortFilter" aria-label="Sort history items">
-              <option value="created_at" selected>Date Harvested</option>
+              <option value="created_at" selected>Date Downloaded</option>
               <option value="title">Title (A-Z)</option>
               <option value="total_bytes">File Size</option>
             </select>
@@ -576,8 +443,8 @@
       <!-- ─── SETTINGS SECTION ────────────────────── -->
       <section id="section-settings" class="section" aria-label="Application Settings Panel">
         <div style="display: flex; flex-direction: column; gap: 8px;">
-          <h1 class="section-title"><span class="gradient-text">System Preferences</span></h1>
-          <p class="section-desc">Configure local harvester paths, concurrent thread execution limits, and browser cookie profiles.</p>
+          <h1 class="section-title"><span class="gradient-text">Settings</span></h1>
+          <p class="section-desc">Configure download paths, thread limits, and other preferences.</p>
         </div>
 
 
@@ -608,51 +475,7 @@
 
     </main>
 
-    <!-- ═══════════════════════════════════════════
-      DESKTOP FOOTER PLAYER (STICKY ON DESKTOP)
-    ═══════════════════════════════════════════ -->
-    <footer class="desktop-footer-player" aria-label="Desktop Music Player Footer">
-      <!-- Left: Track details -->
-      <div class="footer-player-left">
-        <div class="footer-player-thumb">
-          <img src="https://github.com/ecemgo/mini-samples-great-tricks/assets/13468728/398875d0-9b9e-494a-8906-210aa3f777e0" alt="Current Track Art" id="footerArt" />
-        </div>
-        <div class="footer-player-meta">
-          <div class="footer-player-title" id="footerTitle">Ready to Stream</div>
-          <div class="footer-player-artist" id="footerArtist">Select a track</div>
-        </div>
-      </div>
 
-      <!-- Center: Controls + Seek slider -->
-      <div class="footer-player-center">
-        <div class="footer-player-controls">
-          <button class="player-extra-btn material-symbols-outlined" id="footerShuffle" title="Shuffle Tracks">shuffle</button>
-          <button class="btn-circle material-symbols-outlined" id="footerBackward" style="width: 36px; height: 36px; font-size: 20px;" title="Previous Track">skip_previous</button>
-          <button class="btn-circle material-symbols-outlined" id="footerPlayPause" style="width: 44px; height: 44px; font-size: 24px; color: var(--accent-color);" title="Play / Pause">play_arrow</button>
-          <button class="btn-circle material-symbols-outlined" id="footerForward" style="width: 36px; height: 36px; font-size: 20px;" title="Next Track">skip_next</button>
-          <button class="player-extra-btn material-symbols-outlined" id="footerRepeat" title="Repeat Track">repeat</button>
-        </div>
-        <div class="footer-timeline-wrapper">
-          <span style="font-size: 0.7rem; font-weight: 700; color: var(--text-muted); width: 35px;" id="footerCurTime">0:00</span>
-          
-          <div class="footer-timeline-bar" id="footerProgressBar" aria-label="Seek timeline">
-            <div class="footer-timeline-fill" id="footerProgressFill"></div>
-          </div>
-          
-          <span style="font-size: 0.7rem; font-weight: 700; color: var(--text-muted); width: 35px;" id="footerTotalTime">0:00</span>
-        </div>
-      </div>
-
-      <!-- Right: volume and sharing shortcuts -->
-      <div class="footer-player-right">
-        <button class="player-extra-btn material-symbols-outlined" id="footerShare" title="Share Track">share</button>
-        <button class="player-extra-btn material-symbols-outlined" id="footerQueueNav" title="Open Operations Center">list_alt</button>
-        <div class="volume-slider-wrapper" style="width: 120px;">
-          <span class="material-symbols-outlined" id="footerVolumeIcon" style="font-size: 20px; color: var(--text-secondary);">volume_up</span>
-          <input type="range" class="volume-slider" id="footerVolumeSlider" value="80" min="0" max="100" aria-label="Adjust volume" />
-        </div>
-      </div>
-    </footer>
 
     <!-- ═══════════════════════════════════════════
       MOBILE BOTTOM NAVIGATION BAR
@@ -666,10 +489,7 @@
         <span class="material-symbols-outlined">list_alt</span>
         <span>Queue</span>
       </button>
-      <button class="mobile-nav-btn" data-section="music">
-        <span class="material-symbols-outlined">library_music</span>
-        <span>Music</span>
-      </button>
+
       <button class="mobile-nav-btn" data-section="history">
         <span class="material-symbols-outlined">history</span>
         <span>History</span>
@@ -735,7 +555,6 @@
   </div>
 
   <!-- Audio elements -->
-  <audio id="song" style="display: none;"></audio>
   <audio id="vpAudio" style="display: none;"></audio>
 
   <!-- Toast Notification Container -->
@@ -744,6 +563,6 @@
   <!-- Socket.io connection script -->
   <script src="/socket.io/socket.io.js"></script>
   <!-- Application scripting bundle -->
-  <script src="app.js?v=19"></script>
+  <script src="app.js"></script>
 </body>
 </html>

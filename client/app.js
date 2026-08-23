@@ -15,9 +15,6 @@ const API = {
   QUEUE:    '/api/download/queue',
   STATS:    '/api/stats',
   HISTORY:  '/api/history',
-  MUSIC_SEARCH: '/api/music/search',
-  MUSIC_STREAM: '/api/music/stream',
-  MUSIC_SIMILAR: '/api/music/similar',
   SYSTEM_RESET: '/api/system/reset'
 };
 
@@ -202,10 +199,7 @@ const Nav = {
     // Mobile menu toggling
     $('mobileMenuBtn')?.addEventListener('click', () => this.toggleMobileMenu());
     $('mobileFab')?.addEventListener('click', () => this.navigate('downloader'));
-    
-    // Sync theme buttons
-    $('sidebarThemeToggle')?.addEventListener('click', () => Theme.toggle());
-    $('mobileThemeToggle')?.addEventListener('click', () => Theme.toggle());
+    // Theme controls are bound via Theme._bindControls() at Theme.init()
   },
   
   navigate(section) {
@@ -247,40 +241,117 @@ const Nav = {
   }
 };
 
-// ─── Theme Manager (Light & Dark Only) ──────────────────────────────────────
+// ─── Multi-Theme Manager ────────────────────────────────────────────────────
 const Theme = {
-  current: 'dark',
-  
+  // gradient palettes: { key, label, colors:[from, to] }
+  PALETTES: [
+    { key: 'green',         label: 'Forest',        colors: ['#16a34a', '#4ade80'] },
+    { key: 'red-yellow',    label: 'Blaze',         colors: ['#dc2626', '#facc15'] },
+    { key: 'orange-red',    label: 'Ember',         colors: ['#f97316', '#ef4444'] },
+    { key: 'blue-green',    label: 'Ocean',         colors: ['#0891b2', '#22c55e'] },
+    { key: 'blue-pink',     label: 'Aurora',        colors: ['#3b82f6', '#ec4899'] },
+    { key: 'red-blue',      label: 'Dusk',          colors: ['#e11d48', '#2563eb'] },
+    { key: 'purple-orange', label: 'Cosmic',        colors: ['#9333ea', '#f97316'] },
+    { key: 'teal-yellow',   label: 'Tropics',       colors: ['#0d9488', '#eab308'] },
+  ],
+
+  // base modes
+  BASES: ['light', 'dark', 'super-dark'],
+
+  currentBase: 'dark',
+  currentPalette: 'orange-red',
+
+  /** Build [data-theme] value from base + palette */
+  _themeKey(base, palette) {
+    if (base === 'light') return palette;          // e.g. "green"
+    if (base === 'dark') return `dark-${palette}`; // e.g. "dark-green"
+    return `super-dark-${palette}`;               // e.g. "super-dark-green"
+  },
+
   init() {
-    const saved = localStorage.getItem('sonic_theme');
-    const systemDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-    const initialTheme = saved || (systemDark ? 'dark' : 'light');
-    this.set(initialTheme);
+    const savedBase    = localStorage.getItem('sonic_base')    || 'dark';
+    const savedPalette = localStorage.getItem('sonic_palette') || 'orange-red';
+    this.currentBase    = savedBase;
+    this.currentPalette = savedPalette;
+
+    this._renderSwatches();
+    this._apply(savedBase, savedPalette, false);
+    this._bindControls();
   },
-  
-  set(theme) {
-    this.current = theme;
-    document.documentElement.setAttribute('data-theme', theme);
-    document.documentElement.className = theme;
-    localStorage.setItem('sonic_theme', theme);
-    
-    // Update icons and labels
-    const icon = theme === 'dark' ? 'light_mode' : 'dark_mode';
-    const label = theme === 'dark' ? 'Light Mode' : 'Dark Mode';
-    
-    const sidebarIcon = $('themeToggleIcon');
-    const sidebarLabel = $('themeToggleLabel');
-    const mobileBtn = $('mobileThemeToggle');
-    
-    if (sidebarIcon) sidebarIcon.textContent = icon;
-    if (sidebarLabel) sidebarLabel.textContent = label;
-    if (mobileBtn) mobileBtn.textContent = icon;
+
+  _renderSwatches() {
+    const wrap = document.getElementById('themeSwatches');
+    if (!wrap) return;
+    wrap.innerHTML = this.PALETTES.map(p => `
+      <div class="theme-swatch${p.key === this.currentPalette ? ' active' : ''}"
+           data-palette="${p.key}"
+           title="${p.label}"
+           style="background: linear-gradient(135deg, ${p.colors[0]} 0%, ${p.colors[1]} 100%);">
+      </div>
+    `).join('');
+
+    wrap.querySelectorAll('.theme-swatch').forEach(sw => {
+      sw.addEventListener('click', () => {
+        this._apply(this.currentBase, sw.dataset.palette);
+      });
+    });
   },
-  
+
+  _apply(base, palette, notify = true) {
+    this.currentBase    = base;
+    this.currentPalette = palette;
+
+    const themeKey = this._themeKey(base, palette);
+    document.documentElement.setAttribute('data-theme', themeKey);
+    // Keep className in sync (some selectors use [data-theme^=...])
+    document.documentElement.className = themeKey;
+
+    localStorage.setItem('sonic_base',    base);
+    localStorage.setItem('sonic_palette', palette);
+
+    // Update base-row buttons
+    document.querySelectorAll('.theme-base-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.base === base);
+    });
+
+    // Update swatch active state
+    document.querySelectorAll('.theme-swatch').forEach(sw => {
+      sw.classList.toggle('active', sw.dataset.palette === palette);
+    });
+
+    if (notify) Toast.info(`Theme: ${this._paletteName(palette)} · ${this._baseName(base)}`);
+  },
+
+  _paletteName(key) {
+    return this.PALETTES.find(p => p.key === key)?.label || key;
+  },
+  _baseName(base) {
+    return base === 'super-dark' ? 'Abyss' : base.charAt(0).toUpperCase() + base.slice(1);
+  },
+
+  _bindControls() {
+    // Base-mode buttons
+    document.querySelectorAll('.theme-base-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        this._apply(btn.dataset.base, this.currentPalette);
+      });
+    });
+
+    // Mobile theme button: cycles base modes
+    const mobileBtn = document.getElementById('mobileThemeToggle');
+    if (mobileBtn) {
+      mobileBtn.addEventListener('click', () => {
+        const idx = this.BASES.indexOf(this.currentBase);
+        const next = this.BASES[(idx + 1) % this.BASES.length];
+        this._apply(next, this.currentPalette);
+      });
+    }
+  },
+
+  // Legacy compat — used nowhere now but kept to avoid crashes
   toggle() {
-    const target = this.current === 'dark' ? 'light' : 'dark';
-    this.set(target);
-    Toast.info(`Switched to ${target} theme.`);
+    const next = this.currentBase === 'light' ? 'dark' : 'light';
+    this._apply(next, this.currentPalette);
   }
 };
 
@@ -1555,901 +1626,7 @@ const QueueUI = {
   }
 };
 
-// ─── Music Discovery & Player Controller ────────────────────────────────────
-const MusicPlayer = {
-  // Offline fallback songs (intentionally empty — trending API provides content)
-  defaultSongs: [],
 
-  
-  songs: [],
-  trendingSongs: [],
-  similarSongs: [],
-  currentIndex: -1,
-  currentTrack: null,
-  isPlaying: false,
-  audio: null,
-  shuffle: false,
-  repeat: 'all', // 'all' | 'one' | 'none'
-  autoplay: true,
-  // videoId -> { url, expiresAt } — TTL matches YouTube signed URL lifetime (~6h)
-  streamCache: new Map(),
-  STREAM_TTL_MS: 5.5 * 60 * 60 * 1000, // 5.5 hours
-
-  _streamCacheGet(id) {
-    const entry = this.streamCache.get(id);
-    if (!entry) return null;
-    if (Date.now() > entry.expiresAt) { this.streamCache.delete(id); return null; }
-    return entry.url;
-  },
-  _streamCacheSet(id, url) {
-    this.streamCache.set(id, { url, expiresAt: Date.now() + this.STREAM_TTL_MS });
-  },
-
-  // In-flight prefetch promises — prevents duplicate concurrent fetches for the same id
-  _inflight: new Map(),
-  // Token incremented on every play() call — stale async plays bail when token changes
-  _playToken: 0,
-
-  // Kick off a stream URL fetch in the background; returns the promise
-  _prefetchStream(track) {
-    if (!track || track.isStatic) return Promise.resolve(null);
-    const cached = this._streamCacheGet(track.id);
-    if (cached) return Promise.resolve(cached);
-    if (this._inflight.has(track.id)) return this._inflight.get(track.id);
-
-    const browser = localStorage.getItem('pref_cookies_browser') || 'chrome';
-    const p = fetch(`${API.MUSIC_STREAM}?id=${track.id}&browser=${browser}`)
-      .then(r => r.json())
-      .then(data => {
-        if (data.success && data.url) {
-          this._streamCacheSet(track.id, data.url);
-          return data.url;
-        }
-        return null;
-      })
-      .catch(() => null)
-      .finally(() => this._inflight.delete(track.id));
-
-    this._inflight.set(track.id, p);
-    return p;
-  },
-  history: [],
-  
-  init() {
-    this.audio = $('song');
-    if (!this.audio) return;
-    
-    // Fetch daily trending music
-    this.loadTrendingHits();
-    
-    // Bind main player UI actions
-    $('playerPlayPause')?.addEventListener('click', () => this.togglePlay());
-    $('playerForward')?.addEventListener('click', () => this.nextTrack());
-    $('playerBackward')?.addEventListener('click', () => this.prevTrack());
-    
-    $('playerShuffle')?.addEventListener('click', () => this.toggleShuffle());
-    $('playerRepeat')?.addEventListener('click', () => this.toggleRepeat());
-    $('playerShareBtn')?.addEventListener('click', () => this.toggleSharePanel());
-    $('playerDownloadBtn')?.addEventListener('click', () => this.downloadCurrentTrack());
-    
-    // Seek sliders
-    const slider = $('playerSlider');
-    this.audio.addEventListener('timeupdate', () => {
-      if (this.audio.duration && slider) {
-        slider.value = (this.audio.currentTime / this.audio.duration) * 100;
-        const curTimeStr = formatDuration(this.audio.currentTime);
-        const totalTimeStr = formatDuration(this.audio.duration);
-        
-        $('playerCurTime').textContent = curTimeStr;
-        $('playerTotalTime').textContent = totalTimeStr;
-        
-        // Sync footer player
-        const footerFill = $('footerProgressFill');
-        if (footerFill) footerFill.style.width = `${slider.value}%`;
-        
-        const fCur = $('footerCurTime');
-        const fTot = $('footerTotalTime');
-        if (fCur) fCur.textContent = curTimeStr;
-        if (fTot) fTot.textContent = totalTimeStr;
-      }
-    });
-    
-    slider?.addEventListener('input', () => {
-      if (this.audio.duration) {
-        this.audio.currentTime = (slider.value / 100) * this.audio.duration;
-      }
-    });
-    
-    // Volume Control
-    const vSlider = $('volumeSlider');
-    const fVSlider = $('footerVolumeSlider');
-    
-    const setVolume = (val) => {
-      this.audio.volume = val / 100;
-      const icon = $('volumeIcon');
-      const fIcon = $('footerVolumeIcon');
-      const iconName = val == 0 ? 'volume_off' : (val < 50 ? 'volume_down' : 'volume_up');
-      
-      if (icon) icon.textContent = iconName;
-      if (fIcon) fIcon.textContent = iconName;
-      if (vSlider) vSlider.value = val;
-      if (fVSlider) fVSlider.value = val;
-    };
-    
-    vSlider?.addEventListener('input', () => setVolume(vSlider.value));
-    fVSlider?.addEventListener('input', () => setVolume(fVSlider.value));
-    
-    // Desktop Footer Player Bindings
-    $('footerPlayPause')?.addEventListener('click', () => this.togglePlay());
-    $('footerForward')?.addEventListener('click', () => this.nextTrack());
-    $('footerBackward')?.addEventListener('click', () => this.prevTrack());
-    $('footerShuffle')?.addEventListener('click', () => this.toggleShuffle());
-    $('footerRepeat')?.addEventListener('click', () => this.toggleRepeat());
-    $('footerShare')?.addEventListener('click', () => this.toggleSharePanel());
-    $('footerQueueNav')?.addEventListener('click', () => Nav.navigate('queue'));
-    
-    // Seek on footer progress bar click
-    $('footerProgressBar')?.addEventListener('click', (e) => {
-      const bar = $('footerProgressBar');
-      if (this.audio.duration && bar) {
-        const rect = bar.getBoundingClientRect();
-        const clickX = e.clientX - rect.left;
-        const width = rect.right - rect.left;
-        const pct = clickX / width;
-        this.audio.currentTime = pct * this.audio.duration;
-      }
-    });
-    
-    // Share Panel Option Buttons
-    $('shareWhatsapp')?.addEventListener('click', () => this.shareTrack('whatsapp'));
-    $('shareTelegram')?.addEventListener('click', () => this.shareTrack('telegram'));
-    $('shareTwitter')?.addEventListener('click', () => this.shareTrack('twitter'));
-    $('shareCopy')?.addEventListener('click', () => this.shareTrack('copy'));
-    
-    // Autoplay switch
-    const autotoggle = $('autoplayToggle');
-    if (autotoggle) {
-      autotoggle.checked = this.autoplay;
-      autotoggle.addEventListener('change', () => {
-        this.autoplay = autotoggle.checked;
-        Toast.info(this.autoplay ? 'Autoplay enabled.' : 'Autoplay disabled.');
-      });
-    }
-    
-    // Audio ended
-    this.audio.addEventListener('ended', () => {
-      if (this.repeat === 'one') {
-        this.audio.currentTime = 0;
-        this.audio.play().catch(e => console.warn(e));
-      } else {
-        this.nextTrack();
-      }
-    });
-    
-    // Search indexer bindings
-    const sInput = $('musicSearchInput');
-    const sBtn = $('musicSearchBtn');
-    
-    const triggerSearch = () => {
-      const q = sInput?.value?.trim();
-      if (q) this.searchMusic(q);
-    };
-    
-    sBtn?.addEventListener('click', triggerSearch);
-    sInput?.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') triggerSearch();
-    });
-    
-    sInput?.addEventListener('input', () => {
-      $('musicSearchClearBtn').style.display = sInput.value ? 'flex' : 'none';
-    });
-    
-    const clearSearch = () => {
-      if (sInput) sInput.value = '';
-      const sClearBtn = $('musicSearchClearBtn');
-      if (sClearBtn) sClearBtn.style.display = 'none';
-      const clearResultsBtn = $('clearSearchResultsBtn');
-      if (clearResultsBtn) clearResultsBtn.style.display = 'none';
-      
-      const titleText = $('musicListTitleText');
-      if (titleText) titleText.textContent = 'Trending Hits';
-      const titleIcon = $('musicListTitleIcon');
-      if (titleIcon) titleIcon.textContent = 'trending_up';
-      
-      this.songs = [...this.trendingSongs];
-      this.renderMusicGrid(this.songs);
-      this.syncActiveTracks();
-    };
-
-    $('musicSearchClearBtn')?.addEventListener('click', clearSearch);
-    $('clearSearchResultsBtn')?.addEventListener('click', () => {
-      clearSearch();
-      Toast.info('Search results cleared.');
-    });
-    
-    // Genre tags click bindings
-    qsa('#genresContainer .music-tag').forEach(tag => {
-      tag.addEventListener('click', () => {
-        qsa('#genresContainer .music-tag').forEach(t => t.classList.remove('active'));
-        tag.classList.add('active');
-        const genre = tag.dataset.genre;
-        if (genre) {
-          if (sInput) sInput.value = tag.textContent;
-          if ($('musicSearchClearBtn')) $('musicSearchClearBtn').style.display = 'flex';
-          this.searchMusic(tag.textContent);
-        }
-      });
-    });
-    
-    // Keyboard Space play pause bind
-    document.addEventListener('keydown', (e) => {
-      const el = document.activeElement.tagName;
-      if (e.code === 'Space' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(el)) {
-        e.preventDefault();
-        this.togglePlay();
-      }
-    });
-  },
-  
-  async loadTrendingHits() {
-    const grid = $('unifiedMusicGrid');
-    if (grid) {
-      grid.innerHTML = `
-        <div class="empty-state" style="grid-column: 1 / -1; padding: 40px 20px;">
-          <span class="fa-solid fa-circle-notch fa-spin empty-state-icon" style="color: var(--accent-color);"></span>
-          <div class="empty-state-title">Fetching Daily Trending Hits...</div>
-          <div class="empty-state-desc">Connecting to YouTube Music trending list...</div>
-        </div>`;
-    }
-    
-    try {
-      const res = await apiFetch('/api/music/trending');
-      if (!res.success) throw new Error(res.error || 'Failed to load trending music.');
-      
-      const mapped = res.data.map(song => ({
-        id: song.id,
-        name: song.title,
-        artist: song.author,
-        cover: song.thumbnail,
-        url: `https://www.youtube.com/watch?v=${song.id}`,
-        duration: song.duration,
-        isStatic: false,
-        country: song.country
-      }));
-      
-      this.trendingSongs = mapped;
-      
-      const sInput = $('musicSearchInput');
-      if (!sInput || !sInput.value.trim()) {
-        this.songs = [...this.trendingSongs];
-        this.renderMusicGrid(this.songs);
-        // Auto-prime player UI with first track if nothing is playing yet
-        if (!this.currentTrack && this.songs.length > 0) {
-          this.primePlayerUI(this.songs[0]);
-        }
-      }
-    } catch (err) {
-      console.warn('Trending music load failed, falling back to static songs:', err.message);
-      const mappedStatic = this.defaultSongs.map(song => ({
-        ...song,
-        isStatic: true
-      }));
-      this.trendingSongs = mappedStatic;
-      const sInput = $('musicSearchInput');
-      if (!sInput || !sInput.value.trim()) {
-        this.songs = [...this.trendingSongs];
-        this.renderMusicGrid(this.songs);
-      }
-    }
-  },
-
-  // Timer ID for auto-rotating trending song
-  _autoRotateTimer: null,
-
-  // Update player card & footer bar with track info WITHOUT starting playback
-  // Also starts a 3-hour auto-rotation through trending songs if nothing is playing
-  primePlayerUI(track) {
-    if (!track) return;
-    const fallbackCover = 'https://github.com/ecemgo/mini-samples-great-tricks/assets/13468728/398875d0-9b9e-494a-8906-210aa3f777e0';
-    $('playerTitle').textContent = track.name;
-    $('playerArtist').textContent = track.artist;
-    $('playerArtwork').src = track.cover || fallbackCover;
-    $('footerTitle').textContent = track.name;
-    $('footerArtist').textContent = track.artist;
-    $('footerArt').src = track.cover || fallbackCover;
-    this.currentIndex = this.songs.findIndex(s => s.id === track.id);
-    if (this.currentIndex === -1) this.currentIndex = 0;
-    this.currentTrack = track;
-    this.syncActiveTracks();
-
-    // Start 3-hour auto-rotation: pick a new random trending song every 3h
-    // Rotation is cancelled as soon as the user manually plays/selects a track
-    if (this._autoRotateTimer) clearInterval(this._autoRotateTimer);
-    this._autoRotateTimer = setInterval(() => {
-      // Only rotate if nothing has actually started playing (audio paused/at 0)
-      const audio = $('song');
-      const isIdle = !audio || (audio.paused && audio.currentTime === 0);
-      if (isIdle && this.trendingSongs && this.trendingSongs.length > 0) {
-        const randomTrack = this.trendingSongs[Math.floor(Math.random() * this.trendingSongs.length)];
-        this.primePlayerUI(randomTrack);
-      }
-    }, 3 * 60 * 60 * 1000); // 3 hours
-  },
-
-  renderMusicGrid(songsList) {
-    const grid = $('unifiedMusicGrid');
-    if (!grid) return;
-    grid.innerHTML = '';
-    
-    if (songsList.length === 0) {
-      grid.innerHTML = `
-        <div class="empty-state" style="grid-column: 1 / -1; padding: 40px 20px;">
-          <span class="material-symbols-outlined empty-state-icon">library_music</span>
-          <div class="empty-state-title">No Tracks Found</div>
-          <div class="empty-state-desc">Try another search query or check your connection.</div>
-        </div>`;
-      return;
-    }
-    
-    const fragment = document.createDocumentFragment();
-    songsList.forEach((song, idx) => {
-      fragment.appendChild(this.createSongCard(song, () => {
-        this.currentIndex = idx;
-        this.songs = [...songsList];
-        this.play(song);
-      }));
-    });
-    grid.appendChild(fragment);
-  },
-
-  async searchMusic(query) {
-    const grid = $('unifiedMusicGrid');
-    const btn = $('musicSearchBtn');
-    
-    if (grid) {
-      grid.innerHTML = `
-        <div class="empty-state" style="grid-column: 1 / -1; padding: 40px 20px;">
-          <span class="fa-solid fa-circle-notch fa-spin empty-state-icon" style="color: var(--accent-color);"></span>
-          <div class="empty-state-title">Indexing YouTube Music...</div>
-          <div class="empty-state-desc">Searching the YT harvesters for matches.</div>
-        </div>`;
-    }
-    
-    if (btn) btn.disabled = true;
-    
-    try {
-      const res = await apiFetch(`${API.MUSIC_SEARCH}?q=${encodeURIComponent(query)}`);
-      if (!res.success) throw new Error(res.error || 'Search index error.');
-      
-      const titleText = $('musicListTitleText');
-      if (titleText) titleText.textContent = `Search Results for "${query.slice(0, 15)}${query.length > 15 ? '...' : ''}"`;
-      const titleIcon = $('musicListTitleIcon');
-      if (titleIcon) titleIcon.textContent = 'search';
-      
-      const sClearBtn = $('musicSearchClearBtn');
-      if (sClearBtn) sClearBtn.style.display = 'flex';
-      const clearResultsBtn = $('clearSearchResultsBtn');
-      if (clearResultsBtn) clearResultsBtn.style.display = 'block';
-      
-      if (!res.data || res.data.length === 0) {
-        if (grid) {
-          grid.innerHTML = `
-            <div class="empty-state" style="grid-column: 1 / -1;">
-              <span class="material-symbols-outlined empty-state-icon">search_off</span>
-              <div class="empty-state-title">No Matches Detected</div>
-              <div class="empty-state-desc">Try searching other keywords.</div>
-            </div>`;
-        }
-        return;
-      }
-      
-      const mapped = res.data.map(song => ({
-        id: song.id,
-        name: song.title,
-        artist: song.author,
-        cover: song.thumbnail,
-        url: `https://www.youtube.com/watch?v=${song.id}`,
-        duration: song.duration,
-        isStatic: false
-      }));
-      
-      this.songs = [...mapped];
-      this.renderMusicGrid(mapped);
-      this.syncActiveTracks();
-      
-    } catch (e) {
-      Toast.error(e.message);
-      if (grid) grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1;color:var(--color-error);">${e.message}</div>`;
-    } finally {
-      if (btn) btn.disabled = false;
-    }
-  },
-  
-  createSongCard(track, onPlayClick) {
-    const card = document.createElement('div');
-    card.className = 'music-song-card';
-    card.id = `music-card-${track.id}`;
-    
-    const countryBadge = track.country ? `<span class="music-country-badge">${track.country}</span>` : '';
-    // Estimate 320kbps MP3 size from duration (320000 bits/sec ÷ 8 = 40000 bytes/sec)
-    // If this track has been analyzed via the downloader, use exact duration from cache
-    const cachedDuration = (Harvester.exactSizeCache || {})[track.id];
-    const effectiveDuration = cachedDuration || (track.duration && track.duration > 0 ? track.duration : 0);
-    const isExact = !!cachedDuration;
-    const estSizeStr = effectiveDuration > 0 ? formatBytes(Math.round(effectiveDuration * 40000)) : null;
-    const durationStr = track.duration && track.duration > 0 ? formatDuration(track.duration) : null;
-    
-    card.innerHTML = `
-      <div class="music-song-card-thumb">
-        <img src="${track.cover || 'https://github.com/ecemgo/mini-samples-great-tricks/assets/13468728/398875d0-9b9e-494a-8906-210aa3f777e0'}" alt="" loading="lazy" onerror="this.src='https://github.com/ecemgo/mini-samples-great-tricks/assets/13468728/398875d0-9b9e-494a-8906-210aa3f777e0';" />
-        ${countryBadge}
-        <div class="music-song-card-overlay">
-          <div class="spotify-play-btn-circle">
-            <span class="material-symbols-outlined">play_arrow</span>
-          </div>
-          <div class="spotify-equalizer-bars">
-            <div class="eq-bar"></div>
-            <div class="eq-bar"></div>
-            <div class="eq-bar"></div>
-            <div class="eq-bar"></div>
-          </div>
-        </div>
-      </div>
-      <div class="music-song-title" title="${track.name}">${track.name}</div>
-      <div class="music-song-artist" title="${track.artist}">${track.artist}</div>
-      <div class="music-song-meta">
-        ${durationStr ? `<span class="music-meta-chip"><span class="material-symbols-outlined" style="font-size:12px;">schedule</span>${durationStr}</span>` : ''}
-        ${estSizeStr ? `<span class="music-meta-chip music-meta-size-chip${isExact ? ' exact' : ''}" title="${isExact ? 'Exact' : 'Estimated'} 320kbps MP3 size"><span class="material-symbols-outlined" style="font-size:12px;">audio_file</span>${isExact ? '' : '~'}${estSizeStr}</span>` : ''}
-      </div>
-      <div class="music-song-card-actions">
-        <button class="btn-circle fav-btn" style="width: 32px; height: 32px;" title="Favorite Track"><span class="material-symbols-outlined" style="font-size: 16px;">favorite</span></button>
-        <button class="btn-circle download-shortcut-btn" style="width: 32px; height: 32px;" title="Harvest File"><span class="material-symbols-outlined" style="font-size: 16px;">download</span></button>
-      </div>
-    `;
-    
-    // Hover-prefetch: start fetching the stream URL as soon as the mouse enters the card.
-    // If the user clicks, the in-flight promise is reused — no duplicate request.
-    let hoverTimer = null;
-    card.addEventListener('mouseenter', () => {
-      if (track.isStatic || this._streamCacheGet(track.id)) return;
-      hoverTimer = setTimeout(() => this._prefetchStream(track), 250);
-    });
-    card.addEventListener('mouseleave', () => clearTimeout(hoverTimer));
-
-    card.addEventListener('click', (e) => {
-      if (e.target.closest('button')) return;
-      onPlayClick();
-    });
-    
-    // Add logic to fav
-    card.querySelector('.fav-btn').addEventListener('click', (e) => {
-      e.stopPropagation();
-      const span = e.currentTarget.querySelector('span');
-      span.classList.toggle('fill-icon');
-      if (span.classList.contains('fill-icon')) {
-        span.style.color = '#ff5722';
-        span.style.fontVariationSettings = "'FILL' 1";
-        Toast.success(`Added to favorites: "${track.name}"`);
-      } else {
-        span.style.color = '';
-        span.style.fontVariationSettings = "'FILL' 0";
-      }
-    });
-    
-    // Download shortcut
-    card.querySelector('.download-shortcut-btn').addEventListener('click', (e) => {
-      e.stopPropagation();
-      window.quickSearch(track.url);
-      Toast.success(`Transferred "${track.name}" to Downloader`);
-    });
-    
-    return card;
-  },
-  
-  async play(track) {
-    if (!track) return;
-
-    // Close share panel
-    $('sharePanel')?.classList.add('hidden');
-
-    // Cancel auto-rotate timer
-    if (this._autoRotateTimer) {
-      clearInterval(this._autoRotateTimer);
-      this._autoRotateTimer = null;
-    }
-
-    // Abort any previous pending play — prevents race when user clicks fast
-    this._playToken = (this._playToken || 0) + 1;
-    const myToken = this._playToken;
-
-    // Pause current audio immediately
-    this.audio.pause();
-    this.isPlaying = false;
-
-    this.currentTrack = track;
-
-    // Update all UI instantly — artwork, title, player card, footer
-    const fallback = 'https://github.com/ecemgo/mini-samples-great-tricks/assets/13468728/398875d0-9b9e-494a-8906-210aa3f777e0';
-    $('playerTitle').textContent  = track.name;
-    $('playerArtist').textContent = track.artist;
-    $('playerArtwork').src        = track.cover || fallback;
-    $('footerTitle').textContent  = track.name;
-    $('footerArtist').textContent = track.artist;
-    $('footerArt').src            = track.cover || fallback;
-    this.syncActiveTracks();
-    this.updateUIPlayState();
-
-    // ── Static track ──────────────────────────────────────────────────────────
-    if (track.isStatic) {
-      this.audio.src = track.src;
-      this.isPlaying = true;
-      this.updateUIPlayState();
-      this.audio.play().catch(e => {
-        console.warn('Audio blocked:', e.message);
-        this.isPlaying = false;
-        this.updateUIPlayState();
-      });
-      this.fetchSimilarTracks(track);
-      this.prefetchNextTrack();
-      return;
-    }
-
-    // ── Cached URL — instant play ─────────────────────────────────────────────
-    const cachedUrl = this._streamCacheGet(track.id);
-    if (cachedUrl) {
-      this.audio.src = cachedUrl;
-      this.isPlaying = true;
-      this.updateUIPlayState();
-      this.audio.play().catch(e => {
-        console.warn('Audio blocked:', e.message);
-        this.isPlaying = false;
-        this.updateUIPlayState();
-      });
-      // Non-blocking background work
-      this.fetchSimilarTracks(track);
-      this.prefetchNextTrack();
-      return;
-    }
-
-    // ── Cold track — fetch URL, show spinner on card only ────────────────────
-    const activeCard = $(`music-card-${track.id}`);
-    if (activeCard) activeCard.classList.add('loading');
-
-    let playUrl;
-    try {
-      playUrl = await this._prefetchStream(track);
-    } catch (e) {
-      playUrl = null;
-    }
-
-    // If user clicked a different track while we were waiting — bail silently
-    if (myToken !== this._playToken) return;
-
-    if (activeCard) activeCard.classList.remove('loading');
-
-    if (!playUrl) {
-      Toast.error('Stream extraction failed. Opening in Downloader.');
-      window.quickSearch(track.url);
-      return;
-    }
-
-    // Set src and play — do NOT call audio.load(), it resets the buffer
-    this.audio.src = playUrl;
-    this.isPlaying = true;
-    this.updateUIPlayState();
-    this.audio.play().catch(e => {
-      console.warn('Audio blocked:', e.message);
-      this.isPlaying = false;
-      this.updateUIPlayState();
-    });
-
-    // Non-blocking background work after audio starts
-    this.fetchSimilarTracks(track);
-    this.prefetchNextTrack();
-  },
-  
-  syncActiveTracks() {
-    qsa('.music-song-card').forEach(card => {
-      card.classList.remove('selected');
-      card.classList.remove('playing');
-    });
-    if (this.currentTrack) {
-      const activeCard = $(`music-card-${this.currentTrack.id}`);
-      if (activeCard) {
-        activeCard.classList.add('selected');
-        if (this.isPlaying) {
-          activeCard.classList.add('playing');
-        }
-      }
-    }
-  },
-  
-  togglePlay() {
-    if (!this.currentTrack && this.songs.length > 0) {
-      this.currentIndex = 0;
-      this.play(this.songs[0]);
-      return;
-    }
-    if (!this.currentTrack) return;
-    
-    if (this.isPlaying) {
-      this.audio.pause();
-      this.isPlaying = false;
-    } else {
-      this.audio.play().catch(e => console.warn(e));
-      this.isPlaying = true;
-    }
-    this.updateUIPlayState();
-  },
-  
-  updateUIPlayState() {
-    const playIcon = $('playerPlayPause');
-    const fPlayIcon = $('footerPlayPause');
-    const art = $('playerArtwork');
-    
-    const iconName = this.isPlaying ? 'pause' : 'play_arrow';
-    
-    if (playIcon) playIcon.textContent = iconName;
-    if (fPlayIcon) fPlayIcon.textContent = iconName;
-    
-    if (art) {
-      if (this.isPlaying) art.classList.add('playing');
-      else art.classList.remove('playing');
-    }
-    this.syncActiveTracks();
-  },
-  
-  nextTrack() {
-    if (this.autoplay && this.similarSongs.length > 0) {
-      const next = this.similarSongs.shift();
-      this.renderSimilarTracks();
-
-      // Never push into this.songs — that causes extra cards in the grid.
-      // Just update currentIndex if the track already exists there.
-      const idx = this.songs.findIndex(s => s.id === next.id);
-      if (idx !== -1) {
-        this.currentIndex = idx;
-      }
-      // Play without touching the grid at all
-      this.play(next);
-      return;
-    }
-    
-    if (this.songs.length === 0) return;
-    
-    let nextIdx = this.currentIndex + 1;
-    if (this.shuffle) {
-      nextIdx = Math.floor(Math.random() * this.songs.length);
-    } else if (nextIdx >= this.songs.length) {
-      nextIdx = this.repeat === 'all' ? 0 : -1;
-    }
-    
-    if (nextIdx !== -1) {
-      this.currentIndex = nextIdx;
-      this.play(this.songs[nextIdx]);
-    } else {
-      Toast.info('Queue finished.');
-      this.isPlaying = false;
-      this.updateUIPlayState();
-    }
-  },
-  
-  prevTrack() {
-    if (this.currentIndex > 0) {
-      this.currentIndex--;
-      this.play(this.songs[this.currentIndex]);
-    } else if (this.songs.length > 0 && this.repeat === 'all') {
-      this.currentIndex = this.songs.length - 1;
-      this.play(this.songs[this.currentIndex]);
-    }
-  },
-  
-  toggleShuffle() {
-    this.shuffle = !this.shuffle;
-    const btn = $('playerShuffle');
-    const fBtn = $('footerShuffle');
-    
-    if (btn) btn.classList.toggle('active', this.shuffle);
-    if (fBtn) fBtn.classList.toggle('active', this.shuffle);
-    Toast.info(this.shuffle ? 'Shuffle enabled.' : 'Shuffle disabled.');
-  },
-  
-  toggleRepeat() {
-    const btn = $('playerRepeat');
-    const fBtn = $('footerRepeat');
-    
-    if (this.repeat === 'all') {
-      this.repeat = 'one';
-      if (btn) btn.textContent = 'repeat_one';
-      if (fBtn) fBtn.textContent = 'repeat_one';
-      if (btn) btn.classList.add('active');
-      if (fBtn) fBtn.classList.add('active');
-      Toast.info('Repeating current track.');
-    } else if (this.repeat === 'one') {
-      this.repeat = 'none';
-      if (btn) btn.textContent = 'repeat';
-      if (fBtn) fBtn.textContent = 'repeat';
-      if (btn) btn.classList.remove('active');
-      if (fBtn) fBtn.classList.remove('active');
-      Toast.info('Repeat disabled.');
-    } else {
-      this.repeat = 'all';
-      if (btn) btn.textContent = 'repeat';
-      if (fBtn) fBtn.textContent = 'repeat';
-      if (btn) btn.classList.add('active');
-      if (fBtn) fBtn.classList.add('active');
-      Toast.info('Repeating all queue tracks.');
-    }
-  },
-  
-  async fetchSimilarTracks(track) {
-    const container = $('similarSongsList');
-    if (!container) return;
-
-    $('similarTracksPanel').style.display = 'block';
-    // Show skeleton rows immediately — panel size is already reserved
-    this._showSimilarSkeleton();
-
-    try {
-      const params = new URLSearchParams({
-        title:    track.name,
-        artist:   track.artist || '',
-        id:       track.id    || '',
-        duration: track.duration || 0
-      });
-
-      const res = await apiFetch(`${API.MUSIC_SIMILAR}?${params.toString()}`);
-      if (!res.success || !res.data || res.data.length === 0) {
-        container.innerHTML = '<div style="height:72px;display:flex;align-items:center;padding:0 12px;font-size:0.8rem;color:var(--text-muted);font-weight:600;">No recommendations matched.</div>';
-        return;
-      }
-
-      this.similarSongs = res.data.map(item => ({
-        id:       item.id,
-        name:     item.title,
-        artist:   item.author,
-        cover:    item.thumbnail,
-        url:      `https://www.youtube.com/watch?v=${item.id}`,
-        duration: item.duration,
-        isStatic: false
-      })).filter(t => t.id !== track.id);
-
-      this.renderSimilarTracks();
-    } catch (err) {
-      console.warn(err.message);
-      container.innerHTML = '<div style="height:72px;display:flex;align-items:center;padding:0 12px;font-size:0.8rem;color:var(--text-muted);font-weight:600;">Recommendations search aborted.</div>';
-    }
-  },
-  
-  // Show 4 skeleton cards immediately while fetch is in-flight
-  _showSimilarSkeleton() {
-    const container = $('similarSongsList');
-    if (!container) return;
-    container.innerHTML = '';
-    const frag = document.createDocumentFragment();
-    for (let i = 0; i < 4; i++) {
-      const card = document.createElement('div');
-      card.className = 'music-song-card skeleton-card';
-      card.innerHTML = `
-        <div class="music-song-card-thumb skel-thumb"></div>
-        <div class="skel-line long" style="margin-bottom:8px;"></div>
-        <div class="skel-line short"></div>
-      `;
-      frag.appendChild(card);
-    }
-    container.appendChild(frag);
-  },
-
-  renderSimilarTracks() {
-    const container = $('similarSongsList');
-    if (!container) return;
-    container.innerHTML = '';
-
-    if (this.similarSongs.length === 0) {
-      container.innerHTML = `
-        <div class="empty-state" style="grid-column:1/-1;padding:32px 20px;">
-          <span class="material-symbols-outlined empty-state-icon">auto_awesome</span>
-          <div class="empty-state-title">End of Recommendations</div>
-        </div>`;
-      return;
-    }
-
-    const frag = document.createDocumentFragment();
-    this.similarSongs.slice(0, 8).forEach((song, idx) => {
-      // Reuse the same card component as the main grid
-      const card = this.createSongCard(song, () => {
-        const played = this.similarSongs.splice(idx, 1)[0];
-        this.similarSongs.push(played);
-        this.play(song);
-      });
-      if (this.currentTrack?.id === song.id) {
-        card.classList.add('selected');
-        if (this.isPlaying) card.classList.add('playing');
-      }
-      frag.appendChild(card);
-    });
-    container.appendChild(frag);
-  },
-  
-  prefetchNextTrack() {
-    // Fire at 2s — gives yt-dlp enough time to resolve before user skips
-    setTimeout(() => {
-      const candidates = [];
-
-      // Next in queue
-      if (this.songs.length > 0 && this.currentIndex + 1 < this.songs.length) {
-        candidates.push(this.songs[this.currentIndex + 1]);
-      }
-      // Second next
-      if (this.songs.length > 0 && this.currentIndex + 2 < this.songs.length) {
-        candidates.push(this.songs[this.currentIndex + 2]);
-      }
-      // Similar / autoplay
-      if (this.autoplay && this.similarSongs.length > 0) {
-        candidates.push(this.similarSongs[0]);
-        if (this.similarSongs.length > 1) candidates.push(this.similarSongs[1]);
-      }
-
-      // Deduplicate and prefetch all candidates silently
-      const seen = new Set();
-      for (const track of candidates) {
-        if (!track || track.isStatic || seen.has(track.id)) continue;
-        seen.add(track.id);
-        this._prefetchStream(track).then(url => {
-          if (url) console.log(`[Prefetch] Warmed stream for: "${track.name}"`);
-        });
-      }
-    }, 2000);
-  },
-  
-  toggleSharePanel() {
-    $('sharePanel')?.classList.toggle('hidden');
-  },
-  
-  shareTrack(medium) {
-    if (!this.currentTrack) return;
-    const link = `${window.location.origin}/?play=${this.currentTrack.id}`;
-    const text = `Take a listen to "${this.currentTrack.name}" by ${this.currentTrack.artist}! Stream it here:`;
-    
-    if (medium === 'whatsapp') {
-      window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(text + ' ' + link)}`, '_blank');
-    } else if (medium === 'telegram') {
-      window.open(`https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`, '_blank');
-    } else if (medium === 'twitter') {
-      window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(link)}`, '_blank');
-    } else if (medium === 'copy') {
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(link).then(() => {
-          Toast.success('Track URL copied to clipboard.');
-        }).catch(() => this.fallbackCopy(link));
-      } else {
-        this.fallbackCopy(link);
-      }
-    }
-    $('sharePanel')?.classList.add('hidden');
-  },
-  
-  fallbackCopy(text) {
-    const input = document.createElement('input');
-    input.value = text;
-    document.body.appendChild(input);
-    input.select();
-    try {
-      document.execCommand('copy');
-      Toast.success('Track URL copied to clipboard.');
-    } catch {
-      Toast.error('Wipe target copy failure.');
-    }
-    document.body.removeChild(input);
-  },
-  
-  downloadCurrentTrack() {
-    if (this.currentTrack) {
-      window.quickSearch(this.currentTrack.url);
-      Toast.success(`Transferred "${this.currentTrack.name}" to Downloader`);
-    }
-  }
-};
 
 // ─── Download History Page Controller ────────────────────────────────────────
 const HistoryUI = {
@@ -2547,17 +1724,9 @@ const HistoryUI = {
         <div class="history-item-size">${sizeStr}</div>
         <div class="history-item-date">${formatDate(row.created_at)}</div>
         <div class="history-item-actions">
-          ${row.file_type === 'audio' ? `<button class="btn-circle play-history-btn" title="Play Track"><span class="material-symbols-outlined">play_arrow</span></button>` : ''}
           <button class="btn-circle btn-circle-danger delete-history-btn" title="Delete record & files"><span class="material-symbols-outlined">delete</span></button>
         </div>
       `;
-      
-      // Play Audio event
-      el.querySelector('.play-history-btn')?.addEventListener('click', (e) => {
-        e.stopPropagation();
-        window.quickPlayLive(row.id, row.title, row.author, row.thumbnail);
-        Nav.navigate('music');
-      });
       
       // Delete event
       el.querySelector('.delete-history-btn').addEventListener('click', async (e) => {
@@ -2708,14 +1877,9 @@ const Settings = {
 // ─── Deep linking URL parameter triggers ──────────────────────────────────
 function checkUrlParams() {
   const params = new URLSearchParams(window.location.search);
-  const playId = params.get('play');
   const analyzeUrl = params.get('v') || params.get('url');
   
-  if (playId) {
-    Nav.navigate('music');
-    window.quickPlayLive(playId, 'Shared Track', 'YouTube Music', `https://i.ytimg.com/vi/${playId}/mqdefault.jpg`);
-    window.history.replaceState({}, document.title, window.location.pathname);
-  } else if (analyzeUrl) {
+  if (analyzeUrl) {
     const input = $('urlInput');
     if (input) {
       input.value = analyzeUrl.length === 11 ? `https://www.youtube.com/watch?v=${analyzeUrl}` : analyzeUrl;
@@ -2726,29 +1890,6 @@ function checkUrlParams() {
     window.history.replaceState({}, document.title, window.location.pathname);
   }
 }
-
-// ─── Global Helper Functions (Exposed on window) ──────────────────────────
-window.quickPlayLive = function(videoId, title, author, cover) {
-  if (!videoId) return;
-  const track = {
-    id: videoId,
-    name: title,
-    artist: author || 'Unknown Artist',
-    cover: cover || `https://i.ytimg.com/vi/${videoId}/mqdefault.jpg`,
-    url: `https://www.youtube.com/watch?v=${videoId}`,
-    isStatic: false
-  };
-  
-  const existingIdx = MusicPlayer.songs.findIndex(s => s.id === videoId);
-  if (existingIdx !== -1) {
-    MusicPlayer.currentIndex = existingIdx;
-  } else {
-    // Add to internal list but do NOT re-render the grid (would add a 5th card)
-    MusicPlayer.songs.unshift(track);
-    MusicPlayer.currentIndex = 0;
-  }
-  MusicPlayer.play(track);
-};
 
 window.quickSearch = function(query) {
   if (!query) return;
@@ -2788,7 +1929,6 @@ document.addEventListener('DOMContentLoaded', () => {
   Nav.init();
   Harvester.init();
   VideoPlayer.init();
-  MusicPlayer.init();
   HistoryUI.init();
   Settings.init();
   

@@ -10,7 +10,7 @@ const cors    = require('cors');
 const compression = require('compression');
 const path    = require('path');
 
-const { generalLimiter, musicLimiter } = require('./middlewares/rateLimiter');
+const { generalLimiter } = require('./middlewares/rateLimiter');
 const { errorHandler }          = require('./middlewares/errorHandler');
 const { initSocketHandler }     = require('./sockets/socketHandler');
 const { ensureBinary }          = require('./services/ytdlpService');
@@ -21,7 +21,6 @@ const analyzeRouter  = require('./routes/analyze');
 const downloadRouter = require('./routes/download');
 const historyRouter  = require('./routes/history');
 const statsRouter    = require('./routes/stats');
-const musicRouter    = require('./routes/music');
 const systemRouter   = require('./routes/system');
 
 const PORT = parseInt(process.env.PORT || '3000', 10);
@@ -64,7 +63,6 @@ app.use(express.json({ limit: '10kb' }));
 app.use(express.urlencoded({ extended: true, limit: '10kb' }));
 
 // ─── Rate Limiting ────────────────────────────────────────────────────────────
-app.use('/api/music', musicLimiter);
 app.use('/api/', generalLimiter);
 
 // ─── Static Files (Client) ───────────────────────────────────────────────────
@@ -84,7 +82,6 @@ app.use('/api/analyze',  analyzeRouter);
 app.use('/api/download', downloadRouter);
 app.use('/api/history',  historyRouter);
 app.use('/api/stats',    statsRouter);
-app.use('/api/music',    musicRouter);
 app.use('/api/system',   systemRouter);
 
 // Health check

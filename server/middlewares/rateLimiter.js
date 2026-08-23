@@ -31,12 +31,4 @@ const downloadLimiter = rateLimit({
   message: { error: 'Too many download requests, please slow down.' }
 });
 
-const musicLimiter = rateLimit({
-  windowMs: 60000,
-  max: 30,
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: { error: 'Too many music requests, please try again later.' }
-});
-
-module.exports = { generalLimiter, analyzeLimiter, downloadLimiter, musicLimiter };
+module.exports = { generalLimiter, analyzeLimiter, downloadLimiter };
