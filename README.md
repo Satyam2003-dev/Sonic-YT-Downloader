@@ -1,7 +1,6 @@
 <div align="center">
 
-# 🎵 YT-Sonic
-### YT-Downloader
+# 🎵 Sonic YT Downloader
 
 [![Node.js](https://img.shields.io/badge/Node.js-≥22.5.0-339933?style=flat-square&logo=node.js&logoColor=white)](https://nodejs.org)
 [![Express](https://img.shields.io/badge/Express-4.x-000000?style=flat-square&logo=express&logoColor=white)](https://expressjs.com)
@@ -9,7 +8,7 @@
 [![yt-dlp](https://img.shields.io/badge/yt--dlp-auto--managed-FF0000?style=flat-square&logo=youtube&logoColor=white)](https://github.com/yt-dlp/yt-dlp)
 [![License](https://img.shields.io/badge/License-MIT-blue?style=flat-square)](LICENSE)
 
-*A self-hosted, beautifully designed web app to extract, convert, and download YouTube videos & audio — with a built-in Music Explorer and real-time download queue.*
+*A self-hosted, beautifully designed web app to extract, convert, and download YouTube videos & audio — with real-time download queue management.*
 
 </div>
 
@@ -21,8 +20,8 @@
 
 ```bash
 # 1. Clone the repo
-git clone https://github.com/your-username/yt-sonic.git
-cd yt-sonic
+git clone https://github.com/Satyam2003-dev/Sonic-YT-Downloader.git
+cd Sonic-YT-Downloader
 
 # 2. Install dependencies
 npm install
@@ -33,7 +32,7 @@ npm run dev
 
 Then open **[http://localhost:3000](http://localhost:3000)** in your browser.
 
-On first launch, YT-Sonic automatically sets up `ffmpeg`, `ffprobe`, and `yt-dlp` — no manual downloads needed.
+On first launch, the app automatically sets up `ffmpeg`, `ffprobe`, and `yt-dlp` — no manual downloads needed.
 
 ---
 
@@ -69,14 +68,6 @@ On first launch, YT-Sonic automatically sets up `ffmpeg`, `ffprobe`, and `yt-dlp
 - Real-time progress — speed, ETA, and percent via WebSockets
 - Priority ordering for the queue
 
-### 🎧 Music Explorer
-- Search YouTube Music directly from the app
-- Stream tracks **in-browser** with a full-featured player (seek, volume, skip, repeat, shuffle)
-- Curated daily trending recommendations
-- Similar / recommended tracks for any playing song
-- Browse by genre tags
-- One-click harvest (download) from the player
-
 ### 🕑 Download History
 - Paginated log of all downloads
 - Filter by media type, sort by date / title / size
@@ -92,13 +83,17 @@ On first launch, YT-Sonic automatically sets up `ffmpeg`, `ffprobe`, and `yt-dlp
 ## 🗂️ Project Structure
 
 ```
-yt-sonic/
+Sonic-YT-Downloader/
 ├── client/                     # Frontend — served as static files
 │   ├── index.html              # Single-page app shell
 │   ├── app.js                  # All client-side JS (vanilla, no framework)
-│   ├── styles.css              # Neumorphic CSS design system
+│   ├── styles.css              # CSS design system
 │   └── bin/                    # Auto-populated binaries (gitignored)
 │                               #   ffmpeg.exe / ffprobe.exe / yt-dlp.exe
+│
+├── UI/                         # Standalone HTML pages
+│   ├── downloader.html         # Downloader UI page
+│   └── queue.html              # Queue manager UI page
 │
 ├── server/
 │   ├── server.js               # App entry point (Express + Socket.io)
@@ -109,7 +104,6 @@ yt-sonic/
 │   │   ├── analyzeController.js
 │   │   ├── downloadController.js
 │   │   ├── historyController.js
-│   │   ├── musicController.js
 │   │   ├── statsController.js
 │   │   └── systemController.js
 │   │
@@ -121,8 +115,19 @@ yt-sonic/
 │   │   └── cacheService.js     # In-memory TTL cache
 │   │
 │   ├── routes/                 # Express route definitions
+│   │   ├── analyze.js
+│   │   ├── download.js
+│   │   ├── history.js
+│   │   ├── stats.js
+│   │   └── system.js
+│   │
 │   ├── middlewares/            # Rate limiter, URL validator, error handler
+│   │   ├── errorHandler.js
+│   │   ├── rateLimiter.js
+│   │   └── validator.js
+│   │
 │   ├── sockets/                # Socket.io event wiring
+│   │   └── socketHandler.js
 │   │
 │   ├── downloads/              # ← Downloaded files land here (gitignored)
 │   ├── temp/                   # ← Partial/temp files (gitignored)
@@ -185,18 +190,6 @@ GET    /api/download/file/:id     — Serve completed file
 </details>
 
 <details>
-<summary><strong>Music Explorer</strong></summary>
-
-```
-GET /api/music/search?q=...           — Search YouTube Music
-GET /api/music/trending               — Daily recommendations
-GET /api/music/stream?id=...          — Audio stream URL
-GET /api/music/video-stream?id=...    — Video stream URL
-GET /api/music/similar?title=...      — Similar track suggestions
-```
-</details>
-
-<details>
 <summary><strong>History & Stats</strong></summary>
 
 ```
@@ -253,8 +246,8 @@ You never need to install `ffmpeg` or `yt-dlp` manually:
 
 | Binary | How it's provided |
 |---|---|
-| `ffmpeg` | Copied from the `ffmpeg-static` npm package into `client/bin/` on startup |
-| `ffprobe` | Copied from the `ffprobe-static` npm package into `client/bin/` on startup |
+| `ffmpeg` | Bundled via `ffmpeg-static` npm package, path resolved at startup |
+| `ffprobe` | Bundled via `ffprobe-static` npm package, path resolved at startup |
 | `yt-dlp` | Auto-downloaded from GitHub releases by `yt-dlp-wrap` if not found |
 
 All three are listed in `package.json` dependencies, so `npm install` pulls them in. The server wires everything up automatically when you run it.

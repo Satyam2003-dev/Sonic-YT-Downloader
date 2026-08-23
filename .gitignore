@@ -1,27 +1,28 @@
 # ──────────────────────────────────────────────
-#  YT-Sonic — .gitignore
+#  Sonic YT Downloader — .gitignore
 # ──────────────────────────────────────────────
 
 # Dependencies (restored via npm install)
 node_modules/
 
 # Environment variables — copy .env.example → .env to configure
-# server/.env
-# .env
-# .env.*
-# !.env.example
+server/.env
+.env
+.env.*
+!.env.example
+!server/.env.example
 
 # ── Runtime-generated binaries ─────────────────
 # These are auto-copied from npm packages (ffmpeg-static, ffprobe-static)
 # or auto-downloaded from GitHub (yt-dlp-wrap) on first npm run dev
 client/bin/ffmpeg
-# client/bin/ffmpeg.exe
+client/bin/ffmpeg.exe
 client/bin/ffprobe
-# client/bin/ffprobe.exe
+client/bin/ffprobe.exe
 client/bin/ffplay
-# client/bin/ffplay.exe
+client/bin/ffplay.exe
 client/bin/yt-dlp
-# client/bin/yt-dlp.exe
+client/bin/yt-dlp.exe
 
 # ── Runtime data (created automatically) ───────
 # Downloaded media files
