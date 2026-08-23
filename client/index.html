@@ -507,16 +507,16 @@
     MODALS & INTERACTIVE OVERLAYS
   ═══════════════════════════════════════════ -->
 
-  <!-- Warning Dialog Modal -->
+  <!-- Warning / Confirmation Dialog Modal -->
   <div class="modal-overlay" id="warningModal" role="dialog" aria-modal="true" aria-labelledby="warningModalTitle">
     <div class="modal-dialog">
       <div class="modal-header">
         <div class="modal-icon-badge">
-          <span class="material-symbols-outlined">warning</span>
+          <span class="material-symbols-outlined" id="warningModalIcon">warning</span>
         </div>
         <div>
           <div class="modal-title" id="warningModalTitle">Wipe Warning</div>
-          <div class="modal-subtitle">Irreversible destructive action</div>
+          <div class="modal-subtitle" id="warningModalSubtitle">Irreversible destructive action</div>
         </div>
       </div>
       <div class="modal-body" id="warningModalBody">

@@ -172,6 +172,58 @@ const Toast = {
   info(msg) { this.show(msg, 'info'); }
 };
 
+// ─── Interactive Custom Modal Dialogs ───────────────────────────────────────
+const UIModal = {
+  confirm({
+    title = 'Confirmation',
+    subtitle = 'Please verify before proceeding',
+    message = 'Are you sure you want to proceed with this action?',
+    icon = 'warning',
+    confirmText = 'Proceed',
+    cancelText = 'Cancel',
+    isDanger = true
+  } = {}) {
+    return new Promise((resolve) => {
+      const modal = $('warningModal');
+      const titleEl = $('warningModalTitle');
+      const subEl = $('warningModalSubtitle') || modal?.querySelector('.modal-subtitle');
+      const bodyEl = $('warningModalBody');
+      const cancelBtn = $('warningCancelBtn');
+      const confirmBtn = $('warningConfirmBtn');
+      const iconEl = $('warningModalIcon') || modal?.querySelector('.modal-icon-badge span');
+
+      if (!modal || !cancelBtn || !confirmBtn) {
+        return resolve(window.confirm(message));
+      }
+
+      if (titleEl) titleEl.textContent = title;
+      if (subEl) subEl.textContent = subtitle;
+      if (bodyEl) bodyEl.textContent = message;
+      if (iconEl) iconEl.textContent = icon;
+      if (confirmBtn) {
+        confirmBtn.textContent = confirmText;
+        confirmBtn.className = isDanger ? 'btn-neumorphic btn-danger' : 'btn-neumorphic';
+      }
+      if (cancelBtn) cancelBtn.textContent = cancelText;
+
+      modal.classList.add('active');
+
+      const cleanup = (res) => {
+        modal.classList.remove('active');
+        cancelBtn.removeEventListener('click', onCancel);
+        confirmBtn.removeEventListener('click', onConfirm);
+        resolve(res);
+      };
+
+      const onCancel = () => cleanup(false);
+      const onConfirm = () => cleanup(true);
+
+      cancelBtn.addEventListener('click', onCancel);
+      confirmBtn.addEventListener('click', onConfirm);
+    });
+  }
+};
+
 // ─── Single-Page Router & Navigation ────────────────────────────────────────
 const Nav = {
   currentSection: 'downloader',
@@ -1586,7 +1638,15 @@ const QueueUI = {
   },
   
   async cancel(id) {
-    if (!confirm('Cancel this harvest operation?')) return;
+    const confirmed = await UIModal.confirm({
+      title: 'Cancel Download',
+      subtitle: 'Abort harvest operation',
+      message: 'Are you sure you want to cancel this download task?',
+      icon: 'cancel',
+      confirmText: 'Cancel Download',
+      isDanger: true
+    });
+    if (!confirmed) return;
     const res = await apiFetch(`${API.CANCEL}/${id}`, { method: 'POST' });
     if (res.success) {
       Toast.warning('Download task cancelled.');
@@ -1731,7 +1791,15 @@ const HistoryUI = {
       // Delete event
       el.querySelector('.delete-history-btn').addEventListener('click', async (e) => {
         e.stopPropagation();
-        if (!confirm('Wipe this history log and unlink the finished media file?')) return;
+        const confirmed = await UIModal.confirm({
+          title: 'Delete History Record',
+          subtitle: 'Unlink finished media & remove log',
+          message: `Are you sure you want to delete "${row.title || 'this item'}" from history and delete the downloaded file?`,
+          icon: 'delete_forever',
+          confirmText: 'Delete Record',
+          isDanger: true
+        });
+        if (!confirmed) return;
         
         try {
           const res = await apiFetch(`/api/history/${row.id}`, { method: 'DELETE' });
@@ -1774,35 +1842,20 @@ const Settings = {
   },
   
   // WIPE & RESET APPLICATION FLOW (Warnings -> Confirm -> Destruction input confirm -> Trigger reset)
-  triggerResetWizard() {
-    const warnModal = $('warningModal');
-    if (!warnModal) return;
-    
-    // Show warn modal
-    warnModal.classList.add('active');
-    
-    const cancelBtn = $('warningCancelBtn');
-    const confirmBtn = $('warningConfirmBtn');
-    
-    const cleanup = () => {
-      warnModal.classList.remove('active');
-      cancelBtn.removeEventListener('click', onCancel);
-      confirmBtn.removeEventListener('click', onConfirm);
-    };
-    
-    const onCancel = () => {
-      cleanup();
+  async triggerResetWizard() {
+    const confirmed = await UIModal.confirm({
+      title: 'Wipe Warning',
+      subtitle: 'Irreversible destructive action',
+      message: 'Are you absolutely sure you want to perform a factory reset? This will unlink finished files, cancel active downloads, flush cache registries, and wipe all download histories.',
+      icon: 'warning',
+      confirmText: 'Proceed to Verify',
+      isDanger: true
+    });
+    if (!confirmed) {
       Toast.info('Wipe sequence aborted.');
-    };
-    
-    const onConfirm = () => {
-      cleanup();
-      // Proceed to secondary destruction step
-      this.triggerDestructiveConfirm();
-    };
-    
-    cancelBtn.addEventListener('click', onCancel);
-    confirmBtn.addEventListener('click', onConfirm);
+      return;
+    }
+    this.triggerDestructiveConfirm();
   },
   
   triggerDestructiveConfirm() {
