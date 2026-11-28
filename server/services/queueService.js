@@ -80,7 +80,7 @@ class QueueService extends EventEmitter {
     db.updateDownload(id, { status: 'downloading', started_at: Math.floor(Date.now() / 1000) });
     this.emit('download-started', { id, title: item.title });
 
-    const browserToUse = forceNoCookies ? 'none' : (item.browser || 'chrome');
+    const browserToUse = forceNoCookies ? 'none' : (item.browser || 'none');
 
     const emitter = ytdlp.download({
       id,

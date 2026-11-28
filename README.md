@@ -2,7 +2,7 @@
 
 # 🎵 Sonic YT Downloader
 
-[![Node.js](https://img.shields.io/badge/Node.js-≥22.5.0-339933?style=flat-square&logo=node.js&logoColor=white)](https://nodejs.org)
+[![Node.js](https://img.shields.io/badge/Node.js-≥22.13.0-339933?style=flat-square&logo=node.js&logoColor=white)](https://nodejs.org)
 [![Express](https://img.shields.io/badge/Express-4.x-000000?style=flat-square&logo=express&logoColor=white)](https://expressjs.com)
 [![Socket.io](https://img.shields.io/badge/Socket.io-4.x-010101?style=flat-square&logo=socket.io&logoColor=white)](https://socket.io)
 [![yt-dlp](https://img.shields.io/badge/yt--dlp-auto--managed-FF0000?style=flat-square&logo=youtube&logoColor=white)](https://github.com/yt-dlp/yt-dlp)
@@ -40,7 +40,7 @@ On first launch, the app automatically sets up `ffmpeg`, `ffprobe`, and `yt-dlp`
 
 | Requirement | Version | Notes |
 |---|---|---|
-| [Node.js](https://nodejs.org) | **≥ 22.5.0** | Required for built-in `node:sqlite` |
+| [Node.js](https://nodejs.org) | **≥ 22.13.0** | Required for built-in `node:sqlite` |
 | npm | Any recent | Comes with Node.js |
 | ffmpeg | Auto-managed | Bundled via `ffmpeg-static` npm package |
 | yt-dlp | Auto-managed | Auto-downloaded from GitHub on first run |
@@ -155,7 +155,7 @@ cp server/.env.example server/.env
 | `MAX_CONCURRENT_DOWNLOADS` | `3` | Max parallel downloads |
 | `MAX_QUEUE_SIZE` | `50` | Max items in the queue |
 | `RATE_LIMIT_WINDOW_MS` | `900000` | Rate limit window (15 min) |
-| `RATE_LIMIT_MAX` | `100` | Max requests per window |
+| `RATE_LIMIT_MAX` | `1000` | Max requests per window |
 | `ANALYZE_RATE_LIMIT_MAX` | `30` | Max analyze requests per window |
 | `DB_PATH` | `./server/database/ytdownload.db` | SQLite database path |
 | `ALLOWED_ORIGINS` | `http://localhost:3000` | Comma-separated CORS origins |

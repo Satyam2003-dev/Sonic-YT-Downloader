@@ -22,6 +22,7 @@ const downloadRouter = require('./routes/download');
 const historyRouter  = require('./routes/history');
 const statsRouter    = require('./routes/stats');
 const systemRouter   = require('./routes/system');
+const musicRouter    = require('./routes/music');
 
 const PORT = parseInt(process.env.PORT || '3000', 10);
 const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || `http://localhost:${PORT}`)
@@ -69,8 +70,9 @@ app.use('/api/', generalLimiter);
 app.use(express.static(path.join(__dirname, '../client'), {
   maxAge: '1d',
   setHeaders: (res, filepath) => {
-    if (path.basename(filepath) === 'index.html') {
-      res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
+    // app.js / styles.css are not fingerprinted, so they must be revalidated or updates never reach the browser
+    if (/\.(html|js|css)$/i.test(filepath)) {
+      res.setHeader('Cache-Control', 'no-cache');
     } else {
       res.setHeader('Cache-Control', 'public, max-age=86400, immutable');
     }
@@ -83,6 +85,7 @@ app.use('/api/download', downloadRouter);
 app.use('/api/history',  historyRouter);
 app.use('/api/stats',    statsRouter);
 app.use('/api/system',   systemRouter);
+app.use('/api/music',    musicRouter);
 
 // Health check
 app.get('/api/health', (_req, res) => {
