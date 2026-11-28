@@ -10,10 +10,6 @@
 
 *A self-hosted, beautifully designed web app to extract, convert, and download YouTube videos & audio — with real-time download queue management.*
 
-### 🌐 Live demo: **[sonic-yt-downloader.vercel.app](https://sonic-yt-downloader.vercel.app)**
-
-<sub>Hosted on Vercel (serverless), so some features are limited. See [Deploying to Vercel](#-deploying-to-vercel).</sub>
-
 </div>
 
 ---
@@ -165,6 +161,7 @@ cp server/.env.example server/.env
 | `ALLOWED_ORIGINS` | `http://localhost:3000` | Comma-separated CORS origins |
 | `YTDLP_PATH` | *(empty)* | Custom yt-dlp binary path — leave empty to auto-manage |
 | `FFMPEG_PATH` | *(empty)* | Custom ffmpeg binary path — leave empty to auto-manage |
+| `YTDLP_COOKIES_FILE` | *(empty)* | Optional YouTube `cookies.txt` (see Troubleshooting) |
 
 ---
 
@@ -258,42 +255,17 @@ All three are listed in `package.json` dependencies, so `npm install` pulls them
 
 ---
 
-## ▲ Deploying to Vercel
+## 🩺 Troubleshooting
 
-The repo is set up for Vercel with no extra configuration:
+**"YouTube asked to confirm you are not a bot" or age-restricted videos fail.** YouTube sometimes asks for a signed-in account. Give yt-dlp your YouTube cookies:
 
-- `vercel.json` serves `client/` as the static site and sends every `/api/*` request to `api/index.js`.
-- `api/index.js` reuses the Express app from `server/server.js`, which skips `listen()` when `VERCEL` is set.
-- On Vercel, writable data (downloads, temp files, SQLite DB, binaries) goes to `/tmp/sonic`.
-- The standalone Linux `yt-dlp_linux` build is downloaded on each cold start. FFmpeg and ffprobe come from `ffmpeg-static` and `ffprobe-static` (Linux x64 binaries only).
-- Without Socket.io, the client polls `/api/download/queue` instead.
+1. Install the **"Get cookies.txt LOCALLY"** browser extension, log in on youtube.com and export the cookies in Netscape format.
+2. In `server/.env`, set `YTDLP_COOKIES_FILE=C:\path\to\www.youtube.com_cookies.txt`.
+3. Restart the server. The log should show `[yt-dlp] YouTube cookies loaded`.
 
-**Steps:** push to GitHub → Vercel → *Add New Project* → import the repo → leave Framework Preset as **Other** and the Root Directory as `./` (the build, output and install settings come from `vercel.json`) → add any env vars from `server/.env.example` you want to override → **Deploy**.
+Alternatively, pick your browser under **Settings**, and yt-dlp will read the cookies straight from it. Cookies expire, so export them again if the error returns.
 
-**Limits on Vercel (serverless):**
-
-| Area | What happens on Vercel |
-|---|---|
-| Real-time updates | No WebSockets. Socket.io is replaced by polling every 2.5 s. |
-| Download length | Each download must finish within the function's `maxDuration`: 300 s on Hobby, up to 800 s on Pro. |
-| Queue / history / stats | Kept in memory and in `/tmp` SQLite for each instance. Data is lost when the instance shuts down, and different instances do not share it. |
-| Fetching a finished file | `/api/download/file/:id` works only if the request reaches the same instance that downloaded the file. |
-| Folder picker, custom save path, `/api/system/reset` | Disabled. Files are saved to `/tmp`. |
-| `cookies-from-browser` | Not available, because there is no browser on the server. |
-| YouTube blocking | YouTube often answers requests from cloud IPs with *"Sign in to confirm you're not a bot"*. Fix it with cookies (see below). |
-
-**Getting past YouTube's bot check (cookies):**
-
-> ⚠️ Use a **spare** Google account. YouTube can flag or ban the account whose cookies a server uses.
-
-1. In a private/incognito window, log in to youtube.com with the spare account.
-2. Export cookies for youtube.com in **Netscape `cookies.txt` format**, for example with the "Get cookies.txt LOCALLY" browser extension. Then close the private window without logging out, so the cookies stay valid.
-3. In Vercel, go to **Project → Settings → Environment Variables** and add `YTDLP_COOKIES` with the full file contents. Base64 of the file also works.
-4. Redeploy. The logs should show `[yt-dlp] YouTube cookies loaded`.
-
-Locally, you can set `YTDLP_COOKIES_FILE=/path/to/cookies.txt` in `server/.env` instead. If you choose a browser in the app's settings, that browser's cookies take priority over the cookie file. Cookies expire after a while, so re-export them if the bot check comes back.
-
-For the full experience (live queue, persistent history, large or long downloads), run it on a long-lived Node host instead, for example a VPS, Railway, Render, Fly.io, or Docker: `npm install && npm start`.
+> This app is meant to run on your own PC. Cloud hosts such as Vercel, Render or Railway use data-centre IPs, which YouTube blocks much more often.
 
 ---
 

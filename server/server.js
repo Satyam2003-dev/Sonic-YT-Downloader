@@ -11,7 +11,7 @@ const compression = require('compression');
 const path    = require('path');
 
 const { generalLimiter } = require('./middlewares/rateLimiter');
-const { errorHandler, notFound } = require('./middlewares/errorHandler');
+const { errorHandler }          = require('./middlewares/errorHandler');
 const { initSocketHandler }     = require('./sockets/socketHandler');
 const { ensureBinary }          = require('./services/ytdlpService');
 const { ensureFfmpeg }          = require('./services/ffmpegService');
@@ -25,17 +25,10 @@ const systemRouter   = require('./routes/system');
 const musicRouter    = require('./routes/music');
 
 const PORT = parseInt(process.env.PORT || '3000', 10);
-const IS_VERCEL = !!process.env.VERCEL;
 const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || `http://localhost:${PORT}`)
-  .split(',').map(s => s.trim()).filter(Boolean);
-// Vercel sets these automatically — allow the deployment's own domains
-for (const host of [process.env.VERCEL_URL, process.env.VERCEL_BRANCH_URL, process.env.VERCEL_PROJECT_PRODUCTION_URL]) {
-  if (host && !ALLOWED_ORIGINS.includes(`https://${host}`)) ALLOWED_ORIGINS.push(`https://${host}`);
-}
+  .split(',').map(s => s.trim());
 
 const app    = express();
-// Behind Vercel's proxy: lets express-rate-limit read the real client IP from X-Forwarded-For
-if (IS_VERCEL) app.set('trust proxy', 1);
 const server = http.createServer(app);
 
 // ─── Socket.io ────────────────────────────────────────────────────────────────
@@ -99,9 +92,6 @@ app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString(), version: '1.0.0' });
 });
 
-// Unknown API routes → JSON 404 (instead of the HTML page)
-app.use('/api', notFound);
-
 // ─── SPA Fallback ─────────────────────────────────────────────────────────────
 app.get('*', (_req, res) => {
   res.sendFile(path.join(__dirname, '../client/index.html'));
@@ -111,24 +101,14 @@ app.get('*', (_req, res) => {
 app.use(errorHandler);
 
 // ─── Startup ──────────────────────────────────────────────────────────────────
-// Prepares yt-dlp + FFmpeg once per process (on Vercel: once per cold start)
-let readyPromise = null;
-function ready() {
-  if (!readyPromise) {
-    readyPromise = (async () => {
-      // Ensure yt-dlp binary available (auto-downloads if missing)
-      await ensureBinary();
-      // Ensure FFmpeg binaries are available (auto-downloads if missing)
-      await ensureFfmpeg();
-    })();
-  }
-  return readyPromise;
-}
-
 async function start() {
   console.log('\n🚀 Starting YTDownload Premium...\n');
 
-  await ready();
+  // Ensure yt-dlp binary available (auto-downloads if missing)
+  await ensureBinary();
+
+  // Ensure FFmpeg binaries are available (auto-downloads if missing)
+  await ensureFfmpeg();
 
   server.listen(PORT, '0.0.0.0', () => {
     console.log(`\n✅  Server ready at → http://localhost:${PORT}\n`);
@@ -149,21 +129,16 @@ function shutdown(signal) {
   setTimeout(() => process.exit(1), 5000);
 }
 
-// On Vercel the platform owns the process and the HTTP server: api/index.js
-// imports the app instead, so nothing listens or installs process handlers here.
-if (!IS_VERCEL) {
-  process.on('SIGTERM', () => shutdown('SIGTERM'));
-  process.on('SIGINT',  () => shutdown('SIGINT'));
-  process.on('uncaughtException', (err) => {
-    console.error('[FATAL] Uncaught exception:', err);
-    shutdown('uncaughtException');
-  });
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT',  () => shutdown('SIGINT'));
+process.on('uncaughtException', (err) => {
+  console.error('[FATAL] Uncaught exception:', err);
+  shutdown('uncaughtException');
+});
 
-  start().catch(err => {
-    console.error('[FATAL] Failed to start:', err);
-    process.exit(1);
-  });
-}
+start().catch(err => {
+  console.error('[FATAL] Failed to start:', err);
+  process.exit(1);
+});
 
 module.exports = app;
-module.exports.ready = ready;

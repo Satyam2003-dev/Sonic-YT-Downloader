@@ -7,28 +7,6 @@ require('dotenv').config({ path: path.join(__dirname, '../.env') });
 
 const ffmpegStatic = require('ffmpeg-static');
 const ffprobeStatic = require('ffprobe-static');
-const { IS_VERCEL, BIN_DIR } = require('./runtimePaths');
-
-/**
- * Put a binary into BIN_DIR. Locally it is copied (as before). On Vercel the
- * bundle is read-only, so it is symlinked into /tmp — or copied there and
- * chmod'ed if the bundled file lost its executable bit.
- */
-function placeBinary(src, dest) {
-  if (!IS_VERCEL) {
-    fs.copyFileSync(src, dest);
-    return;
-  }
-  if (fs.existsSync(dest)) return; // warm instance — already set up
-  let executable = true;
-  try { fs.accessSync(src, fs.constants.X_OK); } catch { executable = false; }
-  if (executable) {
-    fs.symlinkSync(src, dest);
-  } else {
-    fs.copyFileSync(src, dest);
-    fs.chmodSync(dest, 0o755);
-  }
-}
 if (process.env.FFMPEG_PATH) {
   ffmpeg.setFfmpegPath(process.env.FFMPEG_PATH);
 }
@@ -107,7 +85,7 @@ function getMediaInfo(filePath) {
  */
 function ensureFfmpeg() {
   return new Promise((resolve) => {
-    const binDir = BIN_DIR;
+    const binDir = path.resolve(__dirname, '../../client/bin');
     const ext = process.platform === 'win32' ? '.exe' : '';
     const localFfmpeg = path.join(binDir, `ffmpeg${ext}`);
     const localFfprobe = path.join(binDir, `ffprobe${ext}`);
@@ -124,10 +102,10 @@ function ensureFfmpeg() {
 
     try {
       if (ffmpegStatic && fs.existsSync(ffmpegStatic)) {
-        placeBinary(ffmpegStatic, localFfmpeg);
+        fs.copyFileSync(ffmpegStatic, localFfmpeg);
       }
       if (ffprobeStatic && ffprobeStatic.path && fs.existsSync(ffprobeStatic.path)) {
-        placeBinary(ffprobeStatic.path, localFfprobe);
+        fs.copyFileSync(ffprobeStatic.path, localFfprobe);
       }
     } catch (e) {
       console.error('[FFmpeg] Failed to copy static binaries:', e.message);

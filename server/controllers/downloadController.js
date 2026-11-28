@@ -31,9 +31,6 @@ async function startDownload(req, res) {
     const fmtResult = validateFormat(format, file_type);
     if (!fmtResult.valid) return res.status(400).json({ success: false, error: fmtResult.error });
 
-    // On Vercel files can only go to /tmp — ignore any client-supplied folder
-    if (process.env.VERCEL) download_path = '';
-
     // Sanitize and validate custom user save path
     if (download_path && typeof download_path === 'string') {
       download_path = download_path.trim().replace(/^['"]|['"]$/g, '');
@@ -64,13 +61,6 @@ async function startDownload(req, res) {
       download_path,
       browser
     });
-
-    // Vercel: keep this function instance alive until yt-dlp finishes (bounded by maxDuration),
-    // otherwise the background download is frozen as soon as this response is sent.
-    if (process.env.VERCEL) {
-      try { require('@vercel/functions').waitUntil(queue.whenSettled(id)); }
-      catch (e) { console.warn('[Download] waitUntil unavailable:', e.message); }
-    }
 
     res.json({ success: true, id, message: 'Added to download queue.' });
   } catch (err) {

@@ -23,8 +23,6 @@ client/bin/ffplay
 client/bin/ffplay.exe
 client/bin/yt-dlp
 client/bin/yt-dlp.exe
-# Linux yt-dlp fetched during the Vercel build (scripts/fetch-yt-dlp.js)
-/bin/
 
 # ── Runtime data (created automatically) ───────
 # Downloaded media files
@@ -75,4 +73,3 @@ desktop.ini
 dist/
 build/
 coverage/
-.vercel

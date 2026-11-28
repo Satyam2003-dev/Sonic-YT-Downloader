@@ -28,15 +28,8 @@ function cleanDirectory(dirPath) {
   }
 }
 
-// On Vercel every request reaches Node through a local proxy, so the IP checks
-// below would see 127.0.0.1 for remote visitors. Refuse these routes outright there.
-const IS_VERCEL = !!process.env.VERCEL;
-
 async function resetSystem(req, res) {
   try {
-    if (IS_VERCEL) {
-      return res.status(403).json({ success: false, error: 'Forbidden: Reset is disabled on the hosted deployment.' });
-    }
     const clientIp = req.ip || req.connection.remoteAddress || req.socket.remoteAddress;
     if (clientIp !== '127.0.0.1' && clientIp !== '::1' && clientIp !== '::ffff:127.0.0.1') {
       console.warn(`[Security] Blocked remote reset attempt from IP: ${clientIp}`);
@@ -84,9 +77,6 @@ async function resetSystem(req, res) {
 }
 
 function promptFolderDialog(req, res) {
-  // No desktop on a server — the client then falls back to the default downloads folder
-  if (IS_VERCEL) return res.json({ success: false, error: 'PickerUnavailable' });
-
   const clientIp = req.ip || req.connection.remoteAddress || req.socket.remoteAddress;
   if (clientIp !== '127.0.0.1' && clientIp !== '::1' && clientIp !== '::ffff:127.0.0.1') {
     return res.status(403).json({ success: false, error: 'Remote UI invocation blocked.' });

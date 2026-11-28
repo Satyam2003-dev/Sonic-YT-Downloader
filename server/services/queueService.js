@@ -273,25 +273,6 @@ class QueueService extends EventEmitter {
   }
 
   /**
-   * Resolves once a download completes, fails or is cancelled (used on Vercel with waitUntil)
-   */
-  whenSettled(id) {
-    return new Promise((resolve) => {
-      const finish = () => {
-        this.off('download-completed', onEnd);
-        this.off('download-failed', onEnd);
-        this.off('queue-updated', onQueue);
-        resolve();
-      };
-      const onEnd = (data) => { if (data && data.id === id) finish(); };
-      const onQueue = () => { if (db.getDownload(id)?.status === 'cancelled') finish(); };
-      this.on('download-completed', onEnd);
-      this.on('download-failed', onEnd);
-      this.on('queue-updated', onQueue);
-    });
-  }
-
-  /**
    * Get progress for a specific download
    */
   getProgress(id) {
