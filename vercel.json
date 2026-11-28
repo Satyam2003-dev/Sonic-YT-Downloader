@@ -2,16 +2,19 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
   "installCommand": "npm install",
-  "buildCommand": "echo \"No build step: client/ is static, api/index.js is the backend\"",
+  "buildCommand": "node scripts/fetch-yt-dlp.js",
   "outputDirectory": "client",
   "functions": {
     "api/index.js": {
       "maxDuration": 300,
-      "includeFiles": "{server/**,node_modules/ffmpeg-static/ffmpeg,node_modules/ffprobe-static/bin/linux/x64/**}",
-      "excludeFiles": "{client/bin/**,server/database/**,server/downloads/**,server/temp/**,node_modules/ffprobe-static/bin/darwin/**,node_modules/ffprobe-static/bin/win32/**,node_modules/ffprobe-static/bin/linux/ia32/**}"
+      "includeFiles": "{server/**,bin/**,node_modules/ffmpeg-static/ffmpeg,node_modules/ffprobe-static/bin/linux/x64/**}",
+      "excludeFiles": "{client/bin/**,server/database/**,server/downloads/**,server/temp/**,node_modules/ffprobe-static/bin/darwin/**,node_modules/ffprobe-static/bin/win32/**,node_modules/ffprobe-static/bin/linux/ia32/**,node_modules/ffprobe-static/bin/linux/arm64/**}"
     }
   },
   "rewrites": [
-    { "source": "/api/(.*)", "destination": "/api" }
+    {
+      "source": "/api/(.*)",
+      "destination": "/api"
+    }
   ]
 }

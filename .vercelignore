@@ -1,6 +1,7 @@
 # Keep local-only files out of `vercel deploy` uploads
 node_modules
 client/bin
+/bin
 server/.env
 server/database/*.db
 server/database/*.db-shm

@@ -52,8 +52,13 @@ async function ensureBinary() {
       // Save into client/bin (the folder checked at startup) and point the wrapper at that exact file
       if (!fs.existsSync(BIN_DIR)) fs.mkdirSync(BIN_DIR, { recursive: true });
       const target = path.join(BIN_DIR, process.platform === 'win32' ? 'yt-dlp.exe' : 'yt-dlp');
-      if (IS_VERCEL) {
-        // Direct "latest" link — avoids the GitHub API (60 req/hour limit on shared cloud IPs)
+      // Vercel: prefer the binary bundled at build time (scripts/fetch-yt-dlp.js) — copied to /tmp
+      // because the bundle is read-only and may not keep the executable bit
+      const bundled = path.resolve(__dirname, '../../bin/yt-dlp_linux');
+      if (IS_VERCEL && fs.existsSync(bundled)) {
+        fs.copyFileSync(bundled, target);
+      } else if (IS_VERCEL) {
+        // Fallback: direct "latest" link — avoids the GitHub API (60 req/hour limit on shared cloud IPs)
         await YTDlpWrap.downloadFile(YTDLP_LINUX_STANDALONE_URL, target);
       } else {
         await YTDlpWrap.downloadFromGithub(target);
