@@ -96,6 +96,39 @@ function authArgs(browser) {
 }
 
 /**
+ * Turn yt-dlp's long stderr dump into a short message a visitor can understand.
+ * The full error still goes to the server log for the admin.
+ */
+function friendlyError(err) {
+  const raw = (err && (err.message || String(err))) || 'Unknown error';
+  console.error('[yt-dlp] ' + (raw.split('\n').find(l => l.includes('ERROR:')) || raw.slice(0, 300)).trim());
+  const rules = [
+    [/confirm you.?re not a bot/i, cookiesPath
+      ? 'YouTube is temporarily blocking this server. Please try again in a few minutes.'
+      : 'YouTube is blocking this server right now. Please try again later.'],
+    [/confirm your age|age-restricted|inappropriate for some users/i, 'This video is age-restricted and could not be accessed.'],
+    [/members-only|join this channel/i, 'This video is for channel members only.'],
+    [/requires payment|purchase|rental/i, 'This is paid content (purchase/rental) and cannot be downloaded.'],
+    [/private video|video is private/i, 'This video is private.'],
+    [/premieres in|live event will begin/i, 'This video has not been released yet.'],
+    [/not available in your country|geo.?restrict/i, 'This video is not available in the server’s region.'],
+    [/video unavailable|has been removed|does not exist/i, 'This video is unavailable or has been removed.'],
+    [/HTTP Error 429|too many requests/i, 'YouTube is rate-limiting this server. Please try again in a few minutes.']
+  ];
+  for (const [re, msg] of rules) {
+    if (re.test(raw)) {
+      if (/not a bot/i.test(raw) && !cookiesPath) {
+        console.warn('[yt-dlp] Bot check hit and no cookies configured — set YTDLP_COOKIES (see README).');
+      }
+      return msg;
+    }
+  }
+  // Unknown error: keep just the first "ERROR:" line instead of the whole dump
+  const m = raw.match(/ERROR:\s*(?:\[[^\]]+\]\s*)?(?:[\w-]{11}:\s*)?([^\n]+)/);
+  return m ? m[1].trim() : raw.split('\n')[0].slice(0, 300);
+}
+
+/**
  * Auto-download yt-dlp binary if not found
  */
 async function ensureBinary() {
@@ -185,7 +218,7 @@ async function analyzeUrl(url, browser) {
       console.warn(`[yt-dlp] Analysis with cookies (${browser}) failed. Retrying without cookies... Error: ${err.message}`);
       return analyzeUrl(url, 'none');
     }
-    throw new Error(`Analysis failed: ${err.message || String(err)}`);
+    throw new Error(`Analysis failed: ${friendlyError(err)}`);
   }
 }
 
@@ -223,7 +256,7 @@ async function analyzePlaylist(url, browser) {
       console.warn(`[yt-dlp] Playlist analysis with cookies (${browser}) failed. Retrying without cookies... Error: ${err.message}`);
       return analyzePlaylist(url, 'none');
     }
-    throw new Error(`Playlist analysis failed: ${err.message || String(err)}`);
+    throw new Error(`Playlist analysis failed: ${friendlyError(err)}`);
   }
 }
 
@@ -430,7 +463,7 @@ function download({ id, url, title, formatId, ext, isAudio, audioBitrate, downlo
     ytDlpProcess.on('error', (err) => {
       if (!killed) {
         console.error(`[yt-dlp] Error for ${id}:`, err.message || err);
-        emitter.emit('error', new Error(err.message || String(err)));
+        emitter.emit('error', new Error(friendlyError(err)));
       }
     });
 
@@ -517,7 +550,7 @@ async function searchYouTube(query, limit = 6, country = null) {
       }
     }).filter(Boolean);
   } catch (err) {
-    throw new Error(`Search failed: ${err.message || String(err)}`);
+    throw new Error(`Search failed: ${friendlyError(err)}`);
   }
 }
 
@@ -540,7 +573,7 @@ async function getStreamUrl(videoId, browser) {
       console.warn(`[yt-dlp] Stream extraction with cookies (${browser}) failed. Retrying without cookies... Error: ${err.message}`);
       return getStreamUrl(videoId, 'none');
     }
-    throw new Error(`Stream extraction failed: ${err.message || String(err)}`);
+    throw new Error(`Stream extraction failed: ${friendlyError(err)}`);
   }
 }
 
@@ -564,7 +597,7 @@ async function getVideoStreamUrl(videoId, formatId, browser) {
       console.warn(`[yt-dlp] Video stream extraction with cookies (${browser}) failed. Retrying without cookies... Error: ${err.message}`);
       return getVideoStreamUrl(videoId, formatId, 'none');
     }
-    throw new Error(`Video stream extraction failed: ${err.message || String(err)}`);
+    throw new Error(`Video stream extraction failed: ${friendlyError(err)}`);
   }
 }
 
@@ -609,6 +642,7 @@ module.exports = {
   getStreamUrl,
   getVideoStreamUrl,
   streamFormat,
+  friendlyError,
   DOWNLOAD_DIR,
   TEMP_DIR
 };
