@@ -46,9 +46,13 @@ async function ensureBinary() {
   } catch {
     console.log('[yt-dlp] Binary not found, auto-downloading from GitHub...');
     try {
-      await YTDlpWrap.downloadFromGithub();
-      // Re-initialize after download
-      ytDlpWrap = new YTDlpWrap();
+      // Save into client/bin (the folder checked at startup) and point the wrapper at that exact file
+      const binDir = path.resolve(__dirname, '../../client/bin');
+      if (!fs.existsSync(binDir)) fs.mkdirSync(binDir, { recursive: true });
+      const target = path.join(binDir, process.platform === 'win32' ? 'yt-dlp.exe' : 'yt-dlp');
+      await YTDlpWrap.downloadFromGithub(target);
+      if (process.platform !== 'win32') fs.chmodSync(target, 0o755);
+      ytDlpWrap = new YTDlpWrap(target);
       const version = await ytDlpWrap.getVersion();
       console.log(`[yt-dlp] Binary downloaded — version: ${version}`);
     } catch (err) {
@@ -504,6 +508,25 @@ async function getVideoStreamUrl(videoId, formatId, browser) {
 }
 
 /**
+ * Stream a single format through yt-dlp (stdout). YouTube rejects raw googlevideo URLs
+ * requested by a browser (HTTP 403), so the preview player is fed through this instead.
+ * Returns a Readable stream; call .destroy() / the returned kill() to stop yt-dlp.
+ */
+function streamFormat(videoId, formatSpec, browser) {
+  const args = [
+    `https://www.youtube.com/watch?v=${videoId}`,
+    '-f', formatSpec,
+    '-o', '-',
+    '--no-part',
+    '--no-warnings',
+    '--no-playlist',
+    '--no-check-certificates'
+  ];
+  if (browser && browser !== 'none') args.push('--cookies-from-browser', browser);
+  return ytDlpWrap.execStream(args);
+}
+
+/**
  * Get yt-dlp version
  */
 async function getVersion() {
@@ -524,6 +547,7 @@ module.exports = {
   searchYouTube,
   getStreamUrl,
   getVideoStreamUrl,
+  streamFormat,
   DOWNLOAD_DIR,
   TEMP_DIR
 };

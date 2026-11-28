@@ -561,7 +561,7 @@ const Harvester = {
     if (textSpan) textSpan.innerHTML = '<span class="fa-solid fa-spinner fa-spin"></span> Harvester Indexing...';
     
     try {
-      const browser = localStorage.getItem('pref_cookies_browser') || 'chrome';
+      const browser = localStorage.getItem('pref_cookies_browser') || 'none';
       const res = await apiFetch(API.ANALYZE, {
         method: 'POST',
         body: JSON.stringify({ url, browser })
@@ -766,17 +766,20 @@ const Harvester = {
     if (btnText) btnText.innerHTML = '<span class="fa-solid fa-circle-notch fa-spin"></span> Selecting Folder...';
     
     try {
-      const dialogRes = await fetch('/api/system/dialog/folder');
-      const dialogData = await dialogRes.json();
-      
-      if (!dialogData.success) {
-        if (downloadBtn) downloadBtn.disabled = false;
-        if (btnText) btnText.textContent = 'Start Download';
-        if (dialogData.error !== 'Cancelled') Toast.error(dialogData.error);
-        return;
+      const dialogData = await fetch('/api/system/dialog/folder')
+        .then(r => r.json())
+        .catch(() => ({ success: false, error: 'PickerUnavailable' }));
+
+      let customPath = '';
+      if (dialogData.success) {
+        customPath = dialogData.path;
+      } else if (dialogData.error === 'Cancelled') {
+        return; // user closed the picker — `finally` restores the button
+      } else {
+        // No native folder picker (headless/remote server, missing zenity, blocked PowerShell...):
+        // fall back to the server's default downloads folder instead of silently doing nothing.
+        Toast.warning('Folder picker unavailable — saving to the default downloads folder.');
       }
-      
-      const customPath = dialogData.path;
       if (btnText) btnText.innerHTML = '<span class="fa-solid fa-circle-notch fa-spin"></span> Enqueuing...';
 
       const res = await apiFetch(API.DOWNLOAD, {
@@ -792,7 +795,7 @@ const Harvester = {
           file_type: this.activeFormatType,
           bitrate: isAudio ? audioBitrate : '',
           download_path: customPath,
-          browser: localStorage.getItem('pref_cookies_browser') || 'chrome'
+          browser: localStorage.getItem('pref_cookies_browser') || 'none'
         })
       });
       
@@ -929,7 +932,8 @@ const VideoPlayer = {
     }
 
     // Determine if target format is video-only
-    const isVideoOnly = targetFormat && (!targetFormat.acodec || targetFormat.acodec === 'none');
+    // Auto also plays video + audio separately: YouTube now blocks the old combined format (18).
+    const isVideoOnly = isAuto || (targetFormat && (!targetFormat.acodec || targetFormat.acodec === 'none'));
 
     // Show loading spinner
     if (spinner) spinner.classList.add('active');
@@ -943,7 +947,7 @@ const VideoPlayer = {
     if (audio) { audio.pause(); audio.src = ''; }
 
     try {
-      const browser = localStorage.getItem('pref_cookies_browser') || 'chrome';
+      const browser = localStorage.getItem('pref_cookies_browser') || 'none';
       const urlQuery = `/api/music/video-stream?id=${this._meta.id}&browser=${browser}` + (isAuto ? '' : `&format=${formatId}`);
       const res = await apiFetch(urlQuery, {}, true, 2 * 60 * 60 * 1000);
       if (!res.success || !res.url) throw new Error(res.error || 'Stream not available');
@@ -955,7 +959,7 @@ const VideoPlayer = {
         this._isDualStream = true;
         // Fetch audio stream URL if not cached
         if (!this._audioUrl) {
-          const browser = localStorage.getItem('pref_cookies_browser') || 'chrome';
+          const browser = localStorage.getItem('pref_cookies_browser') || 'none';
           const aRes = await apiFetch(`/api/music/stream?id=${this._meta.id}&browser=${browser}`, {}, true, 2 * 60 * 60 * 1000);
           if (aRes.success && aRes.url) {
             this._audioUrl = aRes.url;

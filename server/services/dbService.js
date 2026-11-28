@@ -5,7 +5,14 @@
  * No native compilation needed — zero external dependencies.
  */
 
-const { DatabaseSync } = require('node:sqlite');
+let DatabaseSync;
+try {
+  ({ DatabaseSync } = require('node:sqlite'));
+} catch (e) {
+  console.error(`[DB] Node.js ${process.version} cannot load the built-in node:sqlite module.`);
+  console.error('[DB] Please upgrade to Node.js 22.13.0 or newer: https://nodejs.org');
+  process.exit(1);
+}
 const path = require('path');
 const fs = require('fs');
 require('dotenv').config({ path: path.join(__dirname, '../.env') });
