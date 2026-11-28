@@ -2021,23 +2021,25 @@ window.quickSearch = function(query) {
   Harvester.analyze();
 };
 
+// Quick chips no longer insert sample links: they just focus the URL box with a hint
+// for that kind of link, and the user pastes their own.
 window.triggerQuickPaste = function(type) {
-  if (type === 'video') {
-    $('urlInput').value = 'https://www.youtube.com/watch?v=VeC9L7XS4og';
-  } else if (type === 'audio') {
-    $('urlInput').value = 'https://www.youtube.com/watch?v=VeC9L7XS4og';
-  } else if (type === 'album') {
-    $('urlInput').value = 'https://music.youtube.com/browse/MPREb_9nqEki4ZDpp';
-  } else if (type === 'playlist') {
-    $('urlInput').value = 'https://www.youtube.com/playlist?list=PL4fGSI1pDJn5kI81J1NSb512R0yK8Uo1R';
-  } else if (type === 'shorts') {
-    $('urlInput').value = 'https://www.youtube.com/shorts/5kS7a0F3HdA';
-  } else if (type === 'history') {
+  if (type === 'history') {
     Nav.navigate('history');
     return;
   }
-  $('urlInput').dispatchEvent(new Event('input'));
-  Harvester.analyze();
+  const hints = {
+    video:    'Paste a YouTube video link...',
+    audio:    'Paste a YouTube video link to extract audio...',
+    album:    'Paste a YouTube Music album link...',
+    playlist: 'Paste a YouTube playlist link...',
+    shorts:   'Paste a YouTube Shorts link...'
+  };
+  const input = $('urlInput');
+  if (!input) return;
+  Nav.navigate('downloader');
+  input.placeholder = hints[type] || 'Paste your video or playlist URL here...';
+  input.focus();
 };
 
 // ─── App Bootstrap ──────────────────────────────────────────────────────────
