@@ -199,12 +199,16 @@ if ([string]::IsNullOrEmpty($result)) {
 
     exec(
       `powershell -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -STA -File "${tempScript}"`,
-      { timeout: 60000, windowsHide: true },
+      { timeout: 5 * 60 * 1000, windowsHide: true },
       (err, stdout, stderr) => {
         try { if (fs.existsSync(tempScript)) fs.unlinkSync(tempScript); } catch (_) {}
-        const resultPath = (stdout || '').trim();
-        if (err || !resultPath || resultPath === 'CANCELLED') {
+        const resultPath = (stdout || '').trim().split(/\r?\n/).pop().trim();
+        if (resultPath === 'CANCELLED') {
           return res.json({ success: false, error: 'Cancelled' });
+        }
+        if (err || !resultPath || !path.isAbsolute(resultPath)) {
+          console.error('[FolderDialog] Picker failed:', (err && err.message) || stderr || 'no output');
+          return res.json({ success: false, error: 'PickerUnavailable' });
         }
         res.json({ success: true, path: resultPath });
       }
@@ -214,7 +218,8 @@ if ([string]::IsNullOrEmpty($result)) {
 
   // Linux fallback: zenity
   exec(`zenity --file-selection --directory --title="Select Download Folder"`, (err, stdout) => {
-    if (err) return res.json({ success: false, error: 'Cancelled' });
+    // zenity exits 1 on cancel; anything else (127 = not installed, no display, ...) means no picker
+    if (err) return res.json({ success: false, error: err.code === 1 ? 'Cancelled' : 'PickerUnavailable' });
     const resultPath = stdout.trim();
     if (!resultPath) return res.json({ success: false, error: 'Cancelled' });
     res.json({ success: true, path: resultPath });
