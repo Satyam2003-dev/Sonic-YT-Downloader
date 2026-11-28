@@ -39,6 +39,62 @@ if (resolvedYtdlpPath && fs.existsSync(resolvedYtdlpPath)) {
   ytDlpWrap = new YTDlpWrap();
 }
 
+// ─── YouTube authentication (cookies) ─────────────────────────────────────────
+// YouTube often answers servers on cloud IPs (Vercel, AWS, ...) with "Sign in to confirm
+// you're not a bot". Passing the cookies of a logged-in account gets past that check.
+//   YTDLP_COOKIES       — contents of a Netscape-format cookies.txt (raw text or base64)
+//   YTDLP_COOKIES_FILE  — or a path to such a file (local use)
+// yt-dlp rewrites the cookie file as it runs, so it always gets a writable copy in TEMP_DIR.
+const COOKIES_COPY = path.join(TEMP_DIR, 'yt-cookies.txt');
+let cookiesPath = null;
+
+function prepareCookies() {
+  try {
+    let text = null;
+    if (process.env.YTDLP_COOKIES) {
+      text = process.env.YTDLP_COOKIES.trim();
+      // Accept base64 too (easier to paste as a single-line env var)
+      if (!text.includes('\t') && /^[A-Za-z0-9+/=\s]+$/.test(text)) {
+        text = Buffer.from(text, 'base64').toString('utf8');
+      }
+      text = text.replace(/\\n/g, '\n').replace(/\\t/g, '\t'); // literal "\n" / "\t" from single-line pastes
+    } else if (process.env.YTDLP_COOKIES_FILE && fs.existsSync(process.env.YTDLP_COOKIES_FILE)) {
+      text = fs.readFileSync(process.env.YTDLP_COOKIES_FILE, 'utf8');
+    }
+    if (!text) return;
+    if (!text.includes('youtube.com')) {
+      console.warn('[yt-dlp] Cookies were provided but contain no youtube.com entries — ignoring.');
+      return;
+    }
+    if (!text.startsWith('# Netscape') && !text.startsWith('# HTTP Cookie File')) {
+      text = '# Netscape HTTP Cookie File\n' + text;
+    }
+    fs.writeFileSync(COOKIES_COPY, text.endsWith('\n') ? text : text + '\n', { mode: 0o600 });
+    cookiesPath = COOKIES_COPY;
+    console.log('[yt-dlp] YouTube cookies loaded from', process.env.YTDLP_COOKIES ? 'YTDLP_COOKIES' : 'YTDLP_COOKIES_FILE');
+  } catch (err) {
+    console.error('[yt-dlp] Could not load cookies:', err.message);
+  }
+}
+prepareCookies();
+
+/**
+ * Arguments for authentication + YouTube's JS challenge, added to every yt-dlp call.
+ * A browser chosen in the UI (--cookies-from-browser) takes precedence over the cookie file.
+ */
+function authArgs(browser) {
+  const args = [];
+  if (browser && browser !== 'none') {
+    args.push('--cookies-from-browser', browser);
+  } else if (cookiesPath) {
+    args.push('--cookies', cookiesPath);
+  }
+  // yt-dlp needs a JavaScript runtime to solve YouTube's challenges. Deno is used by default
+  // when installed (locally); Vercel has none, but it does have Node — use that.
+  if (IS_VERCEL) args.push('--js-runtimes', `node:${process.execPath}`);
+  return args;
+}
+
 /**
  * Auto-download yt-dlp binary if not found
  */
@@ -119,9 +175,7 @@ async function analyzeUrl(url, browser) {
       '--no-check-certificates'
     ];
 
-    if (browser && browser !== 'none') {
-      args.push('--cookies-from-browser', browser);
-    }
+    args.push(...authArgs(browser));
 
     const rawOutput = await ytDlpWrap.execPromise(args);
     const info = JSON.parse(rawOutput);
@@ -149,9 +203,7 @@ async function analyzePlaylist(url, browser) {
       '--skip-download'
     ];
 
-    if (browser && browser !== 'none') {
-      args.push('--cookies-from-browser', browser);
-    }
+    args.push(...authArgs(browser));
 
     const rawOutput = await ytDlpWrap.execPromise(args);
     const lines = rawOutput.trim().split('\n').filter(l => l.trim());
@@ -280,9 +332,7 @@ function buildDownloadArgs({ url, formatId, ext, outputPath, isAudio, audioBitra
     args.push('--merge-output-format', ext || 'mp4');
   }
 
-  if (browser && browser !== 'none') {
-    args.push('--cookies-from-browser', browser);
-  }
+  args.push(...authArgs(browser));
 
   args.push('-o', outputPath);
   args.push('--no-warnings');
@@ -447,6 +497,8 @@ async function searchYouTube(query, limit = 6, country = null) {
       args.push('--geo-bypass-country', country);
     }
 
+    args.push(...authArgs('none'));
+
     const rawOutput = await ytDlpWrap.execPromise(args);
     const lines = rawOutput.trim().split('\n').filter(l => l.trim());
     return lines.map(line => {
@@ -480,9 +532,7 @@ async function getStreamUrl(videoId, browser) {
       `https://www.youtube.com/watch?v=${videoId}`,
       '--no-check-certificates'
     ];
-    if (browser && browser !== 'none') {
-      args.push('--cookies-from-browser', browser);
-    }
+    args.push(...authArgs(browser));
     const rawOutput = await ytDlpWrap.execPromise(args);
     return rawOutput.trim();
   } catch (err) {
@@ -506,9 +556,7 @@ async function getVideoStreamUrl(videoId, formatId, browser) {
       `https://www.youtube.com/watch?v=${videoId}`,
       '--no-check-certificates'
     ];
-    if (browser && browser !== 'none') {
-      args.push('--cookies-from-browser', browser);
-    }
+    args.push(...authArgs(browser));
     const rawOutput = await ytDlpWrap.execPromise(args);
     return rawOutput.trim();
   } catch (err) {
@@ -535,7 +583,7 @@ function streamFormat(videoId, formatSpec, browser) {
     '--no-playlist',
     '--no-check-certificates'
   ];
-  if (browser && browser !== 'none') args.push('--cookies-from-browser', browser);
+  args.push(...authArgs(browser));
   return ytDlpWrap.execStream(args);
 }
 
