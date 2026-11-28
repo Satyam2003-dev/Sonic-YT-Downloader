@@ -412,6 +412,12 @@ const SocketClient = {
   socket: null,
   
   init() {
+    // Serverless hosts (Vercel) have no Socket.io server, so /socket.io/socket.io.js
+    // never loads — fall back to polling the REST queue endpoint instead.
+    if (typeof io === 'undefined') {
+      this.startPolling();
+      return;
+    }
     try {
       this.socket = io({ transports: ['websocket', 'polling'] });
       
@@ -472,6 +478,62 @@ const SocketClient = {
       if (ind) ind.className = 'status-dot disconnected';
       if (lbl) lbl.textContent = 'Socket Error';
     }
+  },
+
+  // ── REST polling fallback (same UI updates the socket events drive) ──
+  _known: new Map(), // id → last seen status
+  startPolling(intervalMs = 2500) {
+    const setStatus = (ok) => {
+      const ind = $('serverStatusIndicator');
+      const lbl = $('serverStatusLabel');
+      if (ind) ind.className = `status-dot ${ok ? 'connected' : 'disconnected'}`;
+      if (lbl) lbl.textContent = ok ? 'Operational' : 'Offline';
+    };
+
+    const tick = async () => {
+      if (document.hidden) return;
+      const res = await apiFetch(API.QUEUE);
+      setStatus(!!res.success);
+      if (!res.success) return;
+
+      const data = res.data;
+      QueueUI.updateBadge(data);
+      const seen = new Set();
+      for (const item of data.items || []) {
+        seen.add(item.id);
+        const prev = this._known.get(item.id);
+        if (!prev && item.status === 'downloading') Toast.info(`Harvest started: ${item.title}`);
+        const update = { id: item.id, percent: item.progress, speed: item.speed, eta: item.eta, status: item.status };
+        QueueUI.updateItemProgress(update);
+        if (item.status === 'downloading' || item.status === 'merging' || item.status === 'converting') {
+          QueueUI.updateLiveBar(update);
+        }
+        if (prev && prev !== item.status && Nav.currentSection === 'queue') QueueUI.load();
+        this._known.set(item.id, item.status);
+      }
+
+      // Items that left the active queue have finished, failed or were cancelled
+      for (const [id] of this._known) {
+        if (seen.has(id)) continue;
+        this._known.delete(id);
+        const p = await apiFetch(`/api/download/progress/${id}`);
+        const item = p.success ? p.data : null;
+        if (item && item.status === 'completed') {
+          Toast.success(`Finished: ${item.title}`);
+          QueueUI.updateLiveBar({ percent: 100, status: 'completed' });
+        } else if (item && item.status === 'failed') {
+          Toast.error(`Failed: ${item.title} — ${item.error_message || 'unknown error'}`);
+          QueueUI.updateLiveBar({ percent: item.progress, status: 'failed' });
+        }
+        ClientCache.invalidate('stats');
+        ClientCache.invalidate('history');
+        if (Nav.currentSection === 'queue') QueueUI.load();
+        if (Nav.currentSection === 'history') HistoryUI.load();
+      }
+    };
+
+    tick();
+    setInterval(tick, intervalMs);
   }
 };
 

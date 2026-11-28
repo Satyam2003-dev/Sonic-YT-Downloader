@@ -17,7 +17,7 @@ const path = require('path');
 const fs = require('fs');
 require('dotenv').config({ path: path.join(__dirname, '../.env') });
 
-const DB_PATH = path.resolve(process.env.DB_PATH || './server/database/ytdownload.db');
+const { DB_PATH } = require('./runtimePaths');
 const dbDir = path.dirname(DB_PATH);
 
 if (!fs.existsSync(dbDir)) {

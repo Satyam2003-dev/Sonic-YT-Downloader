@@ -6,9 +6,12 @@ const fs = require('fs');
 const { EventEmitter } = require('events');
 require('dotenv').config({ path: path.join(__dirname, '../.env') });
 
+const { IS_VERCEL, DOWNLOAD_DIR, TEMP_DIR, BIN_DIR } = require('./runtimePaths');
+
 const YTDLP_PATH = process.env.YTDLP_PATH || '';
-const DOWNLOAD_DIR = path.resolve(process.env.DOWNLOAD_DIR || './server/downloads');
-const TEMP_DIR = path.resolve(process.env.TEMP_DIR || './server/temp');
+// Standalone Linux build (no Python needed). The plain "yt-dlp" asset that yt-dlp-wrap
+// downloads on Linux is a Python zipapp, and the Vercel runtime has no python3.
+const YTDLP_LINUX_STANDALONE_URL = 'https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_linux';
 
 // Ensure directories exist
 [DOWNLOAD_DIR, TEMP_DIR].forEach(dir => {
@@ -18,8 +21,8 @@ const TEMP_DIR = path.resolve(process.env.TEMP_DIR || './server/temp');
 // Resolve yt-dlp path: env YTDLP_PATH, local project root binary, or default fallback
 let resolvedYtdlpPath = YTDLP_PATH;
 if (!resolvedYtdlpPath) {
-  const localWinExe = path.resolve(__dirname, '../../client/bin/yt-dlp.exe');
-  const localUnixExe = path.resolve(__dirname, '../../client/bin/yt-dlp');
+  const localWinExe = path.join(BIN_DIR, 'yt-dlp.exe');
+  const localUnixExe = path.join(BIN_DIR, 'yt-dlp');
   if (fs.existsSync(localWinExe)) {
     resolvedYtdlpPath = localWinExe;
   } else if (fs.existsSync(localUnixExe)) {
@@ -47,10 +50,14 @@ async function ensureBinary() {
     console.log('[yt-dlp] Binary not found, auto-downloading from GitHub...');
     try {
       // Save into client/bin (the folder checked at startup) and point the wrapper at that exact file
-      const binDir = path.resolve(__dirname, '../../client/bin');
-      if (!fs.existsSync(binDir)) fs.mkdirSync(binDir, { recursive: true });
-      const target = path.join(binDir, process.platform === 'win32' ? 'yt-dlp.exe' : 'yt-dlp');
-      await YTDlpWrap.downloadFromGithub(target);
+      if (!fs.existsSync(BIN_DIR)) fs.mkdirSync(BIN_DIR, { recursive: true });
+      const target = path.join(BIN_DIR, process.platform === 'win32' ? 'yt-dlp.exe' : 'yt-dlp');
+      if (IS_VERCEL) {
+        // Direct "latest" link — avoids the GitHub API (60 req/hour limit on shared cloud IPs)
+        await YTDlpWrap.downloadFile(YTDLP_LINUX_STANDALONE_URL, target);
+      } else {
+        await YTDlpWrap.downloadFromGithub(target);
+      }
       if (process.platform !== 'win32') fs.chmodSync(target, 0o755);
       ytDlpWrap = new YTDlpWrap(target);
       const version = await ytDlpWrap.getVersion();
@@ -283,10 +290,9 @@ function buildDownloadArgs({ url, formatId, ext, outputPath, isAudio, audioBitra
   args.push('--concurrent-fragments', '8');
 
   // LOCAL FFMPEG LINKING: Explicitly pass downloaded local bin ffmpeg path to yt-dlp
-  const binDir = path.resolve(__dirname, '../../client/bin');
-  const localFfmpeg = path.join(binDir, process.platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg');
+  const localFfmpeg = path.join(BIN_DIR, process.platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg');
   if (fs.existsSync(localFfmpeg)) {
-    args.push('--ffmpeg-location', binDir);
+    args.push('--ffmpeg-location', BIN_DIR);
   }
 
   return args;
@@ -306,6 +312,8 @@ function sanitizeFilename(filename) {
 
 function download({ id, url, title, formatId, ext, isAudio, audioBitrate, downloadPath, browser }) {
   const emitter = new EventEmitter();
+  // On Vercel only /tmp is writable, so custom folders are ignored there
+  if (IS_VERCEL) downloadPath = '';
   const targetDir = downloadPath ? path.resolve(downloadPath) : DOWNLOAD_DIR;
 
   // Ensure target folder exists

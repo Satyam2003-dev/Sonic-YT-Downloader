@@ -254,6 +254,34 @@ All three are listed in `package.json` dependencies, so `npm install` pulls them
 
 ---
 
+## ▲ Deploying to Vercel
+
+The repo is set up for Vercel with no extra configuration:
+
+- `vercel.json` serves `client/` as the static site and sends every `/api/*` request to `api/index.js`.
+- `api/index.js` reuses the Express app from `server/server.js`, which skips `listen()` when `VERCEL` is set.
+- On Vercel, writable data (downloads, temp files, SQLite DB, binaries) goes to `/tmp/sonic`.
+- The standalone Linux `yt-dlp_linux` build is downloaded on each cold start. FFmpeg and ffprobe come from `ffmpeg-static` and `ffprobe-static` (Linux x64 binaries only).
+- Without Socket.io, the client polls `/api/download/queue` instead.
+
+**Steps:** push to GitHub → Vercel → *Add New Project* → import the repo → leave Framework Preset as **Other** and the Root Directory as `./` (the build, output and install settings come from `vercel.json`) → add any env vars from `server/.env.example` you want to override → **Deploy**.
+
+**Limits on Vercel (serverless):**
+
+| Area | What happens on Vercel |
+|---|---|
+| Real-time updates | No WebSockets. Socket.io is replaced by polling every 2.5 s. |
+| Download length | Each download must finish within the function's `maxDuration`: 300 s on Hobby, up to 800 s on Pro. |
+| Queue / history / stats | Kept in memory and in `/tmp` SQLite for each instance. Data is lost when the instance shuts down, and different instances do not share it. |
+| Fetching a finished file | `/api/download/file/:id` works only if the request reaches the same instance that downloaded the file. |
+| Folder picker, custom save path, `/api/system/reset` | Disabled. Files are saved to `/tmp`. |
+| `cookies-from-browser` | Not available, because there is no browser on the server. |
+| YouTube blocking | YouTube often answers requests from cloud IPs with *"Sign in to confirm you're not a bot"*. |
+
+For the full experience (live queue, persistent history, large or long downloads), run it on a long-lived Node host instead, for example a VPS, Railway, Render, Fly.io, or Docker: `npm install && npm start`.
+
+---
+
 ## ⚠️ Disclaimer
 
 This project is intended for **personal, non-commercial use only**. Downloading copyrighted content without authorization may violate [YouTube's Terms of Service](https://www.youtube.com/t/terms) and applicable copyright law. Only download content you own or have the right to access.

@@ -1,0 +1,10 @@
+# Keep local-only files out of `vercel deploy` uploads
+node_modules
+client/bin
+server/.env
+server/database/*.db
+server/database/*.db-shm
+server/database/*.db-wal
+server/downloads
+server/temp
+*.log
