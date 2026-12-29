@@ -13,17 +13,19 @@ async function getHistory(req, res) {
       limit = 20,
       search = '',
       status = '',
+      type = '',
       sortBy = 'created_at',
       order = 'DESC'
     } = req.query;
 
     const result = db.getHistory({
-      page: parseInt(page),
-      limit: Math.min(parseInt(limit), 100),
-      search: search.trim(),
-      status: status.trim(),
+      page: Math.max(1, parseInt(page, 10) || 1),
+      limit: Math.min(Math.max(1, parseInt(limit, 10) || 20), 100),
+      search: String(search).trim(),
+      status: String(status).trim(),
+      fileType: ['video', 'audio'].includes(type) ? type : '',
       sortBy,
-      order
+      order: String(order).toUpperCase()
     });
 
     res.json({
@@ -41,34 +43,39 @@ async function getHistory(req, res) {
   }
 }
 
+/** Delete the downloaded file of a history record, if it is still there */
+function deleteFile(item) {
+  if (!item?.file_path) return false;
+  try {
+    if (!fs.statSync(item.file_path).isFile()) return false;
+    fs.unlinkSync(item.file_path);
+    return true;
+  } catch (err) {
+    if (err.code === 'ENOENT') return false; // moved or already deleted by the user
+    throw new Error(`Could not delete the file: ${err.message}`);
+  }
+}
+
 async function deleteHistoryItem(req, res) {
   try {
     const { id } = req.params;
     const item = db.getDownload(id);
-    if (item) {
-      // Cancel active queue item if downloading/waiting/paused
-      if (['downloading', 'waiting', 'paused', 'merging', 'converting'].includes(item.status)) {
-        queue.cancel(id);
-      }
-    }
+    if (!item) return res.status(404).json({ success: false, error: 'Record not found.' });
+
+    queue.cancel(id); // does nothing unless it is still in the queue
+    const fileDeleted = req.query.file === '1' && deleteFile(item);
     db.deleteDownload(id);
-    res.json({ success: true, message: 'Item removed from history.' });
+    res.json({ success: true, fileDeleted });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
   }
 }
 
+/** Forget finished, failed and cancelled downloads. Files and the running queue are left alone. */
 async function clearHistory(req, res) {
   try {
-    const items = db.db.prepare("SELECT id, file_path, status FROM downloads").all();
-    for (const item of items) {
-      if (['downloading', 'waiting', 'paused', 'merging', 'converting'].includes(item.status)) {
-        queue.cancel(item.id);
-      }
-    }
-    // Delete all downloads
-    db.db.prepare("DELETE FROM downloads").run();
-    res.json({ success: true, message: 'Cleared all history items and active downloads.' });
+    const { changes } = db.clearHistory();
+    res.json({ success: true, count: Number(changes) });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
   }
@@ -77,17 +84,22 @@ async function clearHistory(req, res) {
 async function exportHistory(req, res) {
   try {
     const result = db.getHistory({ page: 1, limit: 10000 });
-    const csv = [
-      'ID,Title,URL,Format,Quality,Status,Size,Created At,Completed At',
+    const cell = (v) => {
+      let t = String(v ?? '');
+      if (/^[=+\-@\t\r]/.test(t)) t = `'${t}`; // stop spreadsheets from running a title as a formula
+      return `"${t.replace(/"/g, '""')}"`;
+    };
+    const date = (s) => (s ? new Date(s * 1000).toISOString() : '');
+    const csv = '\uFEFF' + [ // BOM: makes Excel read Hindi, emoji etc. correctly
+      ['ID', 'Title', 'URL', 'Type', 'Format', 'Quality', 'Status', 'Size (bytes)', 'File', 'Created At', 'Completed At'],
       ...result.rows.map(r => [
-        r.id, `"${(r.title || '').replace(/"/g, '""')}"`, r.url,
-        r.format, r.quality, r.status, r.total_bytes,
-        r.created_at, r.completed_at
-      ].join(','))
-    ].join('\n');
+        r.id, r.title, r.url, r.file_type, r.format, r.quality, r.status, r.total_bytes, r.file_path,
+        date(r.created_at), date(r.completed_at)
+      ])
+    ].map(row => row.map(cell).join(',')).join('\r\n');
 
-    res.setHeader('Content-Type', 'text/csv');
-    res.setHeader('Content-Disposition', 'attachment; filename="ytdownload-history.csv"');
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="sonic-history.csv"');
     res.send(csv);
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });

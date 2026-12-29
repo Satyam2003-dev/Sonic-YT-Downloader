@@ -4,88 +4,84 @@ const fs = require('fs');
 const path = require('path');
 const db = require('../services/dbService');
 const queue = require('../services/queueService');
-const cache = require('../services/cacheService');
 const { DOWNLOAD_DIR, TEMP_DIR } = require('../services/ytdlpService');
-const { exec } = require('child_process');
+const { exec, execFile } = require('child_process');
 const os = require('os');
+const { isLocalRequest } = require('../middlewares/validator');
 
-function cleanDirectory(dirPath) {
-  if (!fs.existsSync(dirPath)) return;
-  const files = fs.readdirSync(dirPath);
-  for (const file of files) {
-    if (file === '.' || file === '..') continue;
-    const fullPath = path.join(dirPath, file);
+/** Remove the app's own files from its downloads folder — never anything else that lives there */
+function removeOwnDownloads() {
+  const rows = db.db.prepare('SELECT id, file_path FROM downloads').all();
+  const ids = new Set(rows.map(r => r.id));
+  let removed = 0;
+  const remove = (file) => {
     try {
-      const stat = fs.statSync(fullPath);
-      if (stat.isDirectory()) {
-        fs.rmSync(fullPath, { recursive: true, force: true });
-      } else {
-        fs.unlinkSync(fullPath);
-      }
+      fs.unlinkSync(file);
+      removed++;
     } catch (e) {
-      console.error(`[System Reset] Failed to delete ${fullPath}:`, e.message);
+      if (e.code !== 'ENOENT') console.error(`[System Reset] Failed to delete ${file}:`, e.message);
     }
+  };
+
+  for (const { file_path } of rows) {
+    // Files saved to a folder the user picked are theirs to keep
+    if (file_path && path.dirname(path.resolve(file_path)) === DOWNLOAD_DIR) remove(file_path);
   }
+  // Older versions named files after the download id
+  for (const f of fs.existsSync(DOWNLOAD_DIR) ? fs.readdirSync(DOWNLOAD_DIR) : []) {
+    if (ids.has(f.slice(0, 36))) remove(path.join(DOWNLOAD_DIR, f));
+  }
+  return removed;
 }
 
 async function resetSystem(req, res) {
   try {
-    const clientIp = req.ip || req.connection.remoteAddress || req.socket.remoteAddress;
-    if (clientIp !== '127.0.0.1' && clientIp !== '::1' && clientIp !== '::ffff:127.0.0.1') {
-      console.warn(`[Security] Blocked remote reset attempt from IP: ${clientIp}`);
-      return res.status(403).json({ success: false, error: 'Forbidden: Reset endpoint is restricted to localhost.' });
+    if (!isLocalRequest(req)) {
+      return res.status(403).json({ success: false, error: 'Reset is only possible on the computer running the app.' });
     }
 
-    console.log('[System Reset] Starting complete application reset...');
-
-    // 1. Cancel active queue downloads
-    const activeIds = [...queue.active.keys()];
-    for (const id of activeIds) {
-      try {
-        queue.cancel(id);
-      } catch (e) {
-        console.error(`[System Reset] Failed to cancel active download ${id}:`, e.message);
-      }
+    queue.cancelAll();
+    const removed = removeOwnDownloads();
+    for (const f of fs.readdirSync(TEMP_DIR)) {
+      if (f.endsWith('.path')) fs.rmSync(path.join(TEMP_DIR, f), { force: true });
     }
-    queue.queue = [];
-    queue.paused.clear();
+    db.db.exec('DELETE FROM downloads; DELETE FROM settings; DELETE FROM daily_stats;');
 
-    // 2. Clear in-memory cache
-    cache.clear();
-
-    // 3. Delete downloaded files
-    cleanDirectory(DOWNLOAD_DIR);
-
-    // 4. Delete temp files
-    cleanDirectory(TEMP_DIR);
-
-    // 5. Truncate database tables
-    db.db.exec("DELETE FROM downloads");
-    db.db.exec("DELETE FROM settings");
-    db.db.exec("DELETE FROM daily_stats");
-
-    console.log('[System Reset] Application reset completed successfully.');
-    
-    res.json({
-      success: true,
-      message: 'Application has been successfully reset to its fresh-install state.'
-    });
+    console.log(`[System Reset] Done — ${removed} file(s) deleted.`);
+    res.json({ success: true, removed });
   } catch (err) {
     console.error('[System Reset] Error during reset:', err);
     res.status(500).json({ success: false, error: err.message });
   }
 }
 
+/** Show a finished download in Finder / Explorer / the file manager */
+function revealFile(req, res) {
+  if (!isLocalRequest(req)) return res.status(403).json({ success: false, error: 'Only possible on the computer running the app.' });
+  const item = db.getDownload(req.params.id);
+  if (!item?.file_path || !fs.existsSync(item.file_path)) {
+    return res.status(404).json({ success: false, error: 'The file was moved or deleted.' });
+  }
+  const [cmd, args] = process.platform === 'darwin' ? ['open', ['-R', item.file_path]]
+    : process.platform === 'win32' ? ['explorer.exe', [`/select,${item.file_path}`]]
+    : ['xdg-open', [path.dirname(item.file_path)]];
+  execFile(cmd, args, (err) => {
+    // explorer.exe exits with 1 even when it worked
+    if (err && process.platform !== 'win32') return res.status(500).json({ success: false, error: 'Could not open the folder.' });
+    res.json({ success: true });
+  });
+}
+
 function promptFolderDialog(req, res) {
-  const clientIp = req.ip || req.connection.remoteAddress || req.socket.remoteAddress;
-  if (clientIp !== '127.0.0.1' && clientIp !== '::1' && clientIp !== '::ffff:127.0.0.1') {
-    return res.status(403).json({ success: false, error: 'Remote UI invocation blocked.' });
+  if (!isLocalRequest(req)) {
+    return res.status(403).json({ success: false, error: 'PickerUnavailable' });
   }
 
   if (process.platform === 'darwin') {
     // macOS native folder picker via osascript
-    exec(`osascript -e 'POSIX path of (choose folder with prompt "Select Download Folder")'`, (err, stdout) => {
-      if (err) return res.json({ success: false, error: 'Cancelled' });
+    exec(`osascript -e 'activate' -e 'POSIX path of (choose folder with prompt "Select Download Folder")'`, (err, stdout, stderr) => {
+      // -128 is "User canceled"; anything else means the picker could not be shown
+      if (err) return res.json({ success: false, error: /-128/.test(stderr) ? 'Cancelled' : 'PickerUnavailable' });
       const resultPath = stdout.trim().replace(/\/$/, '');
       if (!resultPath) return res.json({ success: false, error: 'Cancelled' });
       res.json({ success: true, path: resultPath });
@@ -227,4 +223,4 @@ if ([string]::IsNullOrEmpty($result)) {
 }
 
 
-module.exports = { resetSystem, promptFolderDialog };
+module.exports = { resetSystem, revealFile, promptFolderDialog };

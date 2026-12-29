@@ -9,10 +9,10 @@
 const express = require('express');
 const router = express.Router();
 const ytdlp = require('../services/ytdlpService');
+const { cleanBrowser } = require('../middlewares/validator');
 
 const VIDEO_ID_RE = /^[A-Za-z0-9_-]{11}$/;
 const FORMAT_ID_RE = /^[A-Za-z0-9_-]{1,32}$/;
-const BROWSER_RE = /^[a-z]{1,20}$/;
 
 // Video-only DASH stream; the player pairs it with the audio stream. (The combined
 // format 18 now returns HTTP 403 even to yt-dlp, so it can't be used.)
@@ -21,7 +21,7 @@ const AUTO_AUDIO = 'bestaudio[ext=m4a]/bestaudio';
 
 function readParams(req, res) {
   const { id, format } = req.query;
-  const browser = BROWSER_RE.test(req.query.browser || '') ? req.query.browser : 'none';
+  const browser = cleanBrowser(req.query.browser);
   if (!id || !VIDEO_ID_RE.test(id)) {
     res.status(400).json({ success: false, error: 'Invalid video id.' });
     return null;
@@ -60,22 +60,32 @@ router.get('/pipe', (req, res) => {
   const isAudio = req.query.kind === 'audio';
   const spec = p.format || (isAudio ? AUTO_AUDIO : AUTO_VIDEO);
 
-  const stream = ytdlp.streamFormat(p.id, spec, p.browser);
-  res.setHeader('Content-Type', isAudio ? 'audio/mp4' : 'video/mp4');
-  res.setHeader('Cache-Control', 'no-store');
+  const proc = ytdlp.streamFormat(p.id, spec, p.browser);
+  let stderr = '';
+  proc.stderr.on('data', (d) => { stderr = (stderr + d).slice(-5000); });
 
-  stream.on('error', (err) => {
-    console.error('[Preview] Stream failed:', (err.message || String(err)).split('\n')[0]);
-    if (!res.headersSent) res.status(502).json({ success: false, error: 'Stream failed.' });
-    else res.end();
-  });
-  stream.pipe(res);
+  const fail = (message) => {
+    console.error('[Preview] Stream failed:', message);
+    if (!res.headersSent) res.status(502).json({ success: false, error: message });
+    else res.destroy(); // a cut connection, not a clean end, so the player knows it is incomplete
+  };
 
-  // Stop yt-dlp when the player goes away (seek, close, new video)
-  res.on('close', () => {
-    const proc = stream.ytDlpProcess;
-    if (proc && proc.exitCode === null) proc.kill();
+  // Send headers only once there is media, so failures can still be reported as errors
+  proc.stdout.once('data', (first) => {
+    res.setHeader('Content-Type', isAudio ? 'audio/mp4' : 'video/mp4');
+    res.setHeader('Cache-Control', 'no-store');
+    res.write(first);
+    proc.stdout.pipe(res, { end: false });
   });
+  proc.on('error', (err) => fail(err.message));
+  proc.on('close', (code) => {
+    if (res.destroyed || res.writableEnded) return;
+    if (code === 0 && res.headersSent) res.end();
+    else fail(ytdlp.friendlyError(new Error(stderr || `yt-dlp exited with code ${code}`)));
+  });
+
+  // Stop yt-dlp when the player goes away (close, new video)
+  res.on('close', () => ytdlp.killProcess(proc));
 });
 
 module.exports = router;

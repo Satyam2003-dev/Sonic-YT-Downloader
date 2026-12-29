@@ -12,7 +12,7 @@ const generalLimiter = rateLimit({
   max,
   standardHeaders: true,
   legacyHeaders: false,
-  message: { error: 'Too many requests, please try again later.' }
+  message: { success: false, error: 'Too many requests, please try again later.' }
 });
 
 const analyzeLimiter = rateLimit({
@@ -20,15 +20,15 @@ const analyzeLimiter = rateLimit({
   max: analyzeMax,
   standardHeaders: true,
   legacyHeaders: false,
-  message: { error: 'Too many analysis requests, please try again later.' }
+  message: { success: false, error: 'Too many analysis requests, please try again later.' }
 });
 
 const downloadLimiter = rateLimit({
   windowMs: 60000,
-  max: 10,
+  max: 30,
   standardHeaders: true,
   legacyHeaders: false,
-  message: { error: 'Too many download requests, please slow down.' }
+  message: { success: false, error: 'Too many download requests, please slow down.' }
 });
 
 module.exports = { generalLimiter, analyzeLimiter, downloadLimiter };

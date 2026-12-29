@@ -9,6 +9,7 @@ const EVENTS = [
   'download-resumed',
   'download-completed',
   'download-failed',
+  'download-cancelled',
   'queue-updated'
 ];
 

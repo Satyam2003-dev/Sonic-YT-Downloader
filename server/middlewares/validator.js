@@ -33,7 +33,6 @@ function validateUrl(url) {
     return { valid: false, error: 'Only HTTP/HTTPS URLs are allowed.' };
   }
 
-  const hostname = parsed.hostname.replace(/^www\./, '');
   const isYouTube = ALLOWED_DOMAINS.some(d => parsed.hostname === d || parsed.hostname.endsWith(`.${d}`));
 
   if (!isYouTube) {
@@ -74,4 +73,32 @@ function urlValidationMiddleware(req, res, next) {
   next();
 }
 
-module.exports = { validateUrl, validateFormat, urlValidationMiddleware };
+// 'best', a height cap such as 'h1080', or a yt-dlp format id such as '137' or '251-drc'
+const QUALITY_RE = /^[A-Za-z0-9_-]{1,32}$/;
+const BROWSERS = ['none', 'chrome', 'safari', 'firefox', 'edge', 'brave', 'chromium', 'opera', 'vivaldi'];
+
+function cleanBrowser(browser) {
+  return BROWSERS.includes(browser) ? browser : 'none';
+}
+
+function isLocalRequest(req) {
+  return ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress);
+}
+
+/**
+ * Block other websites from using this API through the user's browser (e.g. a page that
+ * silently posts to http://localhost:3000/api/system/reset).
+ */
+function sameOriginOnly(allowedOrigins) {
+  return (req, res, next) => {
+    const origin = req.get('origin');
+    if (['GET', 'HEAD', 'OPTIONS'].includes(req.method) && req.get('sec-fetch-site') !== 'cross-site') return next();
+    if (!origin && req.get('sec-fetch-site') !== 'cross-site') return next(); // curl, scripts
+    let host = null;
+    try { host = new URL(origin).host; } catch { /* "null" or missing */ }
+    if (allowedOrigins.includes(origin) || (host && host === req.get('host'))) return next();
+    return res.status(403).json({ success: false, error: 'Cross-site requests are not allowed.' });
+  };
+}
+
+module.exports = { QUALITY_RE, cleanBrowser, isLocalRequest, sameOriginOnly, validateUrl, validateFormat, urlValidationMiddleware };

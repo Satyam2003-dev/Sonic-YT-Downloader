@@ -17,7 +17,8 @@ const path = require('path');
 const fs = require('fs');
 require('dotenv').config({ path: path.join(__dirname, '../.env') });
 
-const DB_PATH = path.resolve(process.env.DB_PATH || './server/database/ytdownload.db');
+const { fromRoot } = require('../paths');
+const DB_PATH = fromRoot(process.env.DB_PATH || './server/database/ytdownload.db');
 const dbDir = path.dirname(DB_PATH);
 
 if (!fs.existsSync(dbDir)) {
@@ -97,6 +98,13 @@ try {
   // column already exists
 }
 
+// Safe migration for output_name column (file name without extension)
+try {
+  db.exec("ALTER TABLE downloads ADD COLUMN output_name TEXT DEFAULT ''");
+} catch (e) {
+  // column already exists
+}
+
 console.log('[DB] SQLite database initialized at:', DB_PATH);
 
 // ─── Downloads ────────────────────────────────────────────────────────────────
@@ -106,11 +114,11 @@ function insertDownload(data) {
     INSERT INTO downloads (
       id, url, title, author, thumbnail, duration, format, quality,
       codec, bitrate, file_type, status, priority,
-      is_playlist, playlist_title, playlist_count, playlist_index, download_path, browser
+      is_playlist, playlist_title, playlist_count, playlist_index, download_path, browser, output_name
     ) VALUES (
       ?, ?, ?, ?, ?, ?, ?, ?,
       ?, ?, ?, ?, ?,
-      ?, ?, ?, ?, ?, ?
+      ?, ?, ?, ?, ?, ?, ?
     )
   `);
   return stmt.run(
@@ -118,7 +126,7 @@ function insertDownload(data) {
     data.thumbnail || '', data.duration || 0, data.format || 'mp4', data.quality || 'best',
     data.codec || '', data.bitrate || '', data.file_type || 'video', data.status || 'waiting', data.priority || 0,
     data.is_playlist ? 1 : 0, data.playlist_title || '', data.playlist_count || 0, data.playlist_index || 0,
-    data.download_path || '', data.browser || 'none'
+    data.download_path || '', data.browser || 'none', data.output_name || ''
   );
 }
 
@@ -135,7 +143,7 @@ function getDownload(id) {
   return db.prepare('SELECT * FROM downloads WHERE id = ?').get(id);
 }
 
-function getHistory({ page = 1, limit = 20, search = '', status = '', sortBy = 'created_at', order = 'DESC' } = {}) {
+function getHistory({ page = 1, limit = 20, search = '', status = '', fileType = '', sortBy = 'created_at', order = 'DESC' } = {}) {
   const offset = (page - 1) * limit;
 
   // Allowlist for sort column and order
@@ -155,10 +163,14 @@ function getHistory({ page = 1, limit = 20, search = '', status = '', sortBy = '
     where += ' AND status = ?';
     params.push(status);
   }
+  if (fileType) {
+    where += ' AND file_type = ?';
+    params.push(fileType);
+  }
 
   const rows = db.prepare(`
     SELECT * FROM downloads ${where}
-    ORDER BY ${sortCol} ${sortOrder}
+    ORDER BY ${sortCol}${sortCol === 'title' ? ' COLLATE NOCASE' : ''} ${sortOrder}, rowid DESC
     LIMIT ? OFFSET ?
   `).all(...params, limit, offset);
 
@@ -228,8 +240,16 @@ function setSetting(key, value) {
   `).run(key, String(value));
 }
 
+/** Downloads that were still in the queue when the server last stopped */
+function getUnfinished() {
+  return db.prepare(
+    "SELECT * FROM downloads WHERE status IN ('waiting', 'downloading', 'merging', 'converting', 'paused') ORDER BY created_at, rowid"
+  ).all();
+}
+
 module.exports = {
   db,
+  getUnfinished,
   insertDownload,
   updateDownload,
   getDownload,
