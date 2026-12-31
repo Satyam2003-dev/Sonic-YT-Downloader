@@ -1,0 +1,351 @@
+<!DOCTYPE html><html class="light" lang="en"><head>
+<meta charset="utf-8">
+<meta content="width=device-width, initial-scale=1.0" name="viewport">
+<title>YT-Sonic | Premium Downloader</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
+<script id="tailwind-config">
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            "colors": {
+                    "surface-variant": "#e5e2e1",
+                    "on-surface-variant": "#44474a",
+                    "surface-container-high": "#ebe7e7",
+                    "surface-bright": "#fcf8f8",
+                    "primary-fixed-dim": "#c4c7ca",
+                    "tertiary": "#aa00a5",
+                    "on-tertiary-fixed": "#390036",
+                    "on-primary-fixed": "#191c1e",
+                    "primary": "#5c5f61",
+                    "error": "#ba1a1a",
+                    "tertiary-fixed": "#ffd7f4",
+                    "secondary": "#006875",
+                    "on-primary-fixed-variant": "#44474a",
+                    "on-secondary": "#ffffff",
+                    "surface-dim": "#dcd9d9",
+                    "tertiary-fixed-dim": "#ffabf0",
+                    "primary-fixed": "#e0e3e6",
+                    "surface-container-highest": "#e5e2e1",
+                    "outline-variant": "#c4c7c9",
+                    "on-primary": "#ffffff",
+                    "secondary-fixed-dim": "#00daf3",
+                    "on-error": "#ffffff",
+                    "tertiary-container": "#ffedf7",
+                    "inverse-surface": "#313030",
+                    "secondary-container": "#00e3fd",
+                    "background": "#fcf8f8",
+                    "outline": "#74777a",
+                    "surface-container": "#f1eded",
+                    "surface-tint": "#5c5f61",
+                    "surface-container-low": "#f6f3f2",
+                    "on-primary-container": "#6b6e71",
+                    "on-secondary-fixed": "#001f24",
+                    "surface-container-lowest": "#ffffff",
+                    "inverse-on-surface": "#f3f0ef",
+                    "on-tertiary-container": "#c400be",
+                    "secondary-fixed": "#9cf0ff",
+                    "error-container": "#ffdad6",
+                    "on-error-container": "#93000a",
+                    "on-secondary-fixed-variant": "#004f58",
+                    "on-tertiary": "#ffffff",
+                    "surface": "#fcf8f8",
+                    "on-background": "#1c1b1c",
+                    "on-surface": "#1c1b1c",
+                    "on-tertiary-fixed-variant": "#82007e",
+                    "inverse-primary": "#c4c7ca",
+                    "primary-container": "#f0f2f5",
+                    "on-secondary-container": "#00616d"
+            },
+            "borderRadius": {
+                    "DEFAULT": "0.25rem",
+                    "lg": "0.5rem",
+                    "xl": "0.75rem",
+                    "full": "9999px"
+            },
+            "spacing": {
+                    "gutter": "24px",
+                    "md": "24px",
+                    "margin": "32px",
+                    "lg": "48px",
+                    "sm": "12px",
+                    "xl": "80px",
+                    "base": "8px",
+                    "xs": "4px"
+            },
+            "fontFamily": {
+                    "headline-lg": ["Inter"],
+                    "headline-xl": ["Inter"],
+                    "body-lg": ["Inter"],
+                    "label-sm": ["Inter"],
+                    "body-md": ["Inter"],
+                    "headline-md": ["Inter"],
+                    "label-bold": ["Inter"],
+                    "headline-lg-mobile": ["Inter"]
+            },
+            "fontSize": {
+                    "headline-lg": ["32px", {"lineHeight": "1.2", "letterSpacing": "-0.02em", "fontWeight": "700"}],
+                    "headline-xl": ["48px", {"lineHeight": "1.1", "letterSpacing": "-0.04em", "fontWeight": "800"}],
+                    "body-lg": ["18px", {"lineHeight": "1.6", "fontWeight": "400"}],
+                    "label-sm": ["12px", {"lineHeight": "1.2", "fontWeight": "500"}],
+                    "body-md": ["16px", {"lineHeight": "1.5", "fontWeight": "400"}],
+                    "headline-md": ["24px", {"lineHeight": "1.3", "fontWeight": "700"}],
+                    "label-bold": ["14px", {"lineHeight": "1.2", "letterSpacing": "0.02em", "fontWeight": "600"}],
+                    "headline-lg-mobile": ["28px", {"lineHeight": "1.2", "fontWeight": "700"}]
+            }
+          },
+        },
+      }
+    </script>
+<style>
+        body {
+            background-color: #fcf8f8;
+            font-family: 'Inter', sans-serif;
+            color: #1c1b1c;
+        }
+        .neumorphic-convex {
+            box-shadow: -8px -8px 16px #FFFFFF, 8px 8px 16px #D1D9E6;
+        }
+        .neumorphic-concave {
+            box-shadow: inset 4px 4px 8px #D1D9E6, inset -4px -4px 8px #FFFFFF;
+        }
+        .neumorphic-convex-sm {
+            box-shadow: -4px -4px 8px #FFFFFF, 4px 4px 8px #D1D9E6;
+        }
+        .neumorphic-concave-sm {
+            box-shadow: inset 2px 2px 4px #D1D9E6, inset -2px -2px 4px #FFFFFF;
+        }
+        .vibrant-glow {
+            text-shadow: 0px 0px 12px rgba(170, 0, 165, 0.2);
+        }
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+    </style>
+</head>
+<body class="bg-background min-h-screen overflow-x-hidden">
+<!-- Top Navigation (Shared Component) -->
+<header class="w-full h-16 bg-background flex items-center justify-between px-margin shadow-[-2px_-2px_5px_#FFFFFF,2px_2px_5px_#D1D9E6] sticky top-0 z-50">
+<div class="font-headline-md text-headline-md font-black text-transparent bg-clip-text bg-gradient-to-r from-secondary via-tertiary to-on-tertiary-fixed-variant" style="opacity: 0;">YT-Sonic</div>
+<div class="flex items-center gap-base">
+<div class="flex items-center h-10 px-sm neumorphic-concave-sm rounded-full bg-background mr-4">
+<span class="material-symbols-outlined text-on-surface-variant text-body-md" data-icon="search">search</span>
+<input class="bg-transparent border-none focus:ring-0 text-label-sm w-32 md:w-48" placeholder="Search library..." type="text">
+</div>
+<button class="w-10 h-10 rounded-full neumorphic-convex flex items-center justify-center text-on-surface-variant hover:opacity-80 transition-all">
+<span class="material-symbols-outlined" data-icon="settings">settings</span>
+</button>
+<button class="w-10 h-10 rounded-full neumorphic-convex flex items-center justify-center text-on-surface-variant hover:opacity-80 transition-all">
+<span class="material-symbols-outlined" data-icon="account_circle" style="font-variation-settings: 'FILL' 1;">account_circle</span>
+</button>
+</div>
+</header>
+<div class="flex">
+<!-- Side Navigation (Shared Component) -->
+<aside class="hidden md:flex flex-col p-md h-[calc(100vh-64px)] w-64 bg-background sticky top-16">
+<nav class="space-y-sm flex-1">
+<a class="flex items-center gap-sm p-4 text-secondary font-label-bold bg-background shadow-[inset_4px_4px_8px_#D1D9E6,inset_-4px_-4px_8px_#FFFFFF] rounded-xl transition-all" href="#">
+<span class="material-symbols-outlined" data-icon="download">download</span>
+<span class="">Downloader</span>
+</a>
+<a class="flex items-center gap-sm p-4 text-on-surface-variant font-body-md hover:shadow-[-4px_-4px_8px_#FFFFFF,4px_4px_8px_#D1D9E6] rounded-xl transition-all hover:scale-105" href="#">
+<span class="material-symbols-outlined" data-icon="list_alt">list_alt</span>
+<span class="">Queue</span>
+</a>
+<a class="flex items-center gap-sm p-4 text-on-surface-variant font-body-md hover:shadow-[-4px_-4px_8px_#FFFFFF,4px_4px_8px_#D1D9E6] rounded-xl transition-all hover:scale-105" href="#">
+<span class="material-symbols-outlined" data-icon="library_music">library_music</span>
+<span class="">Music Library</span>
+</a>
+</nav>
+<div class="mt-auto p-4 rounded-2xl neumorphic-convex bg-background text-center">
+<p class="font-label-bold text-tertiary mb-2">Upgrade to Pro</p>
+<p class="text-label-sm text-on-surface-variant mb-4">Unlimited 8K downloads &amp; Cloud Sync.</p>
+<button class="w-full py-2 rounded-xl bg-gradient-to-r from-secondary to-tertiary text-on-primary font-label-bold shadow-lg active:scale-95 transition-transform">
+                    Go Premium
+                </button>
+</div>
+</aside>
+<!-- Main Content Canvas -->
+<main class="flex-1 p-margin md:p-lg max-w-5xl mx-auto w-full pb-32">
+<!-- Hero Header -->
+<section class="mb-xl text-center">
+<h1 class="font-headline-xl text-headline-xl mb-4 text-transparent bg-clip-text bg-gradient-to-br from-secondary via-tertiary to-on-tertiary-fixed-variant leading-tight vibrant-glow">
+                    Download Any Content Without Limits
+                </h1>
+<p class="font-body-lg text-body-lg text-on-surface-variant max-w-2xl mx-auto">
+                    Experience the ultimate media harvester. High-fidelity audio and ultra-HD video, delivered instantly through our soft-touch interface.
+                </p>
+</section>
+<!-- Input Area -->
+<section class="mb-lg">
+<div class="flex flex-col md:flex-row gap-gutter items-center">
+<div class="flex-1 w-full neumorphic-concave rounded-3xl p-2 flex items-center bg-background border-2 border-transparent focus-within:border-secondary transition-all">
+<div class="px-4 text-secondary">
+<span class="material-symbols-outlined" data-icon="link">link</span>
+</div>
+<input class="flex-1 h-14 bg-transparent border-none focus:ring-0 font-body-md text-on-surface" placeholder="Paste your video or playlist URL here..." type="text">
+</div>
+<button class="w-full md:w-auto px-lg py-4 neumorphic-convex rounded-3xl font-headline-md text-headline-md text-secondary hover:scale-105 active:shadow-[inset_4px_4px_8px_#D1D9E6,inset_-4px_-4px_8px_#FFFFFF] transition-all">
+                        Analyze
+                    </button>
+</div>
+</section>
+<!-- Quick Action Circles -->
+<section class="mb-xl">
+<div class="flex flex-wrap justify-center gap-lg">
+<div class="flex flex-col items-center gap-sm group cursor-pointer">
+<div class="w-20 h-20 neumorphic-convex rounded-full flex items-center justify-center text-tertiary group-hover:scale-110 transition-transform">
+<span class="material-symbols-outlined text-4xl" data-icon="movie">movie</span>
+</div>
+<span class="font-label-bold text-on-surface-variant">Video</span>
+</div>
+<div class="flex flex-col items-center gap-sm group cursor-pointer">
+<div class="w-20 h-20 neumorphic-convex rounded-full flex items-center justify-center text-secondary group-hover:scale-110 transition-transform">
+<span class="material-symbols-outlined text-4xl" data-icon="playlist_play">playlist_play</span>
+</div>
+<span class="font-label-bold text-on-surface-variant">Playlist</span>
+</div>
+<div class="flex flex-col items-center gap-sm group cursor-pointer">
+<div class="w-20 h-20 neumorphic-convex rounded-full flex items-center justify-center text-orange-500 group-hover:scale-110 transition-transform">
+<span class="material-symbols-outlined text-4xl" data-icon="bolt">bolt</span>
+</div>
+<span class="font-label-bold text-on-surface-variant">Shorts</span>
+</div>
+<div class="flex flex-col items-center gap-sm group cursor-pointer">
+<div class="w-20 h-20 neumorphic-convex rounded-full flex items-center justify-center text-blue-500 group-hover:scale-110 transition-transform">
+<span class="material-symbols-outlined text-4xl" data-icon="music_note">music_note</span>
+</div>
+<span class="font-label-bold text-on-surface-variant">Audio Only</span>
+</div>
+<div class="flex flex-col items-center gap-sm group cursor-pointer">
+<div class="w-20 h-20 neumorphic-convex rounded-full flex items-center justify-center text-green-500 group-hover:scale-110 transition-transform">
+<span class="material-symbols-outlined text-4xl" data-icon="photo_library">photo_library</span>
+</div>
+<span class="font-label-bold text-on-surface-variant">Gallery</span>
+</div>
+</div>
+</section>
+<!-- Video Info & Quality Card -->
+<section class="grid grid-cols-1 lg:grid-cols-2 gap-lg">
+<div class="neumorphic-convex rounded-[32px] p-md bg-background overflow-hidden">
+<div class="aspect-video rounded-2xl mb-md neumorphic-concave overflow-hidden relative group">
+<img alt="Technology Preview" class="w-full h-full object-cover opacity-90 group-hover:scale-110 transition-transform duration-700" data-alt="A cinematic high-angle shot of a sleek developer workstation at night, with neon blue and purple ambient lighting reflecting off glass surfaces. High-end computing hardware and large displays show complex digital interfaces. The mood is professional, futuristic, and highly focused, capturing a tech-savvy lifestyle with soft-touch textures and deep shadows." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBGRfeFa_-RwDARSYbzN-nYJoKRIqQRwNRDvtPT5yDwqt0VSaCX34o41bVoY0vZxDSe9JLFmpjrllbe0Vl7_bWBkHkb3JGZ9z_R_umc8vJzhTc0nCpjOSpC5y4toMokUgbajVf6cCXiBJixex7WdXTRosf_2rrMDvLVHGdv9b7z3Et0Fao9cpIvrSDZYB66j0raCdNSxT0lvtNLPTt6ParW15wV6T9njxDqww20jjfXiSZ_oAQsL8hiMc4X6c7vZDSFFa0Qdk_JrY9l">
+<div class="absolute inset-0 flex items-center justify-center">
+<div class="w-16 h-16 bg-white/20 backdrop-blur-md rounded-full flex items-center justify-center text-white border border-white/30 shadow-xl">
+<span class="material-symbols-outlined text-3xl" data-icon="play_arrow" style="font-variation-settings: 'FILL' 1;">play_arrow</span>
+</div>
+</div>
+</div>
+<div>
+<h3 class="font-headline-md text-headline-md text-on-surface mb-2">Mastering Neumorphism in UI Design 2024</h3>
+<div class="flex items-center gap-md text-on-surface-variant font-label-sm">
+<span class="flex items-center gap-xs"><span class="material-symbols-outlined text-sm" data-icon="visibility">visibility</span> 1.2M views</span>
+<span class="flex items-center gap-xs"><span class="material-symbols-outlined text-sm" data-icon="schedule">schedule</span> 14:20</span>
+<span class="flex items-center gap-xs"><span class="material-symbols-outlined text-sm text-secondary" data-icon="verified">verified</span> SonicDesign</span>
+</div>
+</div>
+</div>
+<div class="flex flex-col gap-gutter">
+<div class="neumorphic-convex rounded-[32px] p-md bg-background flex-1">
+<label class="font-label-bold text-on-surface-variant mb-4 block">Select Quality</label>
+<div class="space-y-md">
+<div class="neumorphic-concave rounded-2xl p-sm flex items-center justify-between group cursor-pointer hover:border-secondary border-2 border-transparent transition-all">
+<div class="flex items-center gap-md">
+<div class="w-10 h-10 neumorphic-convex-sm rounded-lg flex items-center justify-center text-secondary">
+<span class="material-symbols-outlined" data-icon="hd">hd</span>
+</div>
+<div>
+<p class="font-label-bold">8K Ultra Video</p>
+<p class="text-xs text-on-surface-variant">MP4 • 1.2 GB</p>
+</div>
+</div>
+<div class="w-6 h-6 neumorphic-concave-sm rounded-full flex items-center justify-center">
+<div class="w-3 h-3 bg-secondary rounded-full"></div>
+</div>
+</div>
+<div class="neumorphic-convex-sm rounded-2xl p-sm flex items-center justify-between group cursor-pointer hover:scale-[1.02] transition-all">
+<div class="flex items-center gap-md">
+<div class="w-10 h-10 neumorphic-convex-sm rounded-lg flex items-center justify-center text-tertiary">
+<span class="material-symbols-outlined" data-icon="high_quality">high_quality</span>
+</div>
+<div>
+<p class="font-label-bold">High Fidelity Audio</p>
+<p class="text-xs text-on-surface-variant">FLAC • 48 MB</p>
+</div>
+</div>
+<div class="w-6 h-6 neumorphic-concave-sm rounded-full"></div>
+</div>
+</div>
+<div class="mt-xl">
+<button class="w-full h-16 bg-gradient-to-r from-secondary to-tertiary rounded-2xl flex items-center justify-center gap-md text-on-primary font-headline-md shadow-2xl hover:scale-[1.03] active:scale-95 transition-all">
+<span class="material-symbols-outlined text-3xl" data-icon="download_for_offline">download_for_offline</span>
+                                Download Now
+                            </button>
+</div>
+</div>
+</div>
+</section>
+</main>
+</div>
+<!-- Bottom Player Controls (Shared Component - Mobile Only View logic) -->
+<footer class="fixed bottom-0 left-0 w-full z-50 flex items-center justify-around px-md pb-safe bg-background shadow-[-8px_-8px_16px_#FFFFFF,8px_8px_16px_#D1D9E6] h-24 rounded-t-3xl md:hidden">
+<button class="flex flex-col items-center gap-xs text-on-surface-variant">
+<span class="material-symbols-outlined" data-icon="skip_previous">skip_previous</span>
+<span class="text-[10px]">Previous</span>
+</button>
+<button class="w-14 h-14 neumorphic-convex rounded-full flex items-center justify-center text-tertiary shadow-[inset_4px_4px_8px_#D1D9E6,inset_-4px_-4px_8px_#FFFFFF] p-2">
+<span class="material-symbols-outlined text-4xl" data-icon="play_circle" style="font-variation-settings: 'FILL' 1;">play_circle</span>
+</button>
+<button class="flex flex-col items-center gap-xs text-on-surface-variant">
+<span class="material-symbols-outlined" data-icon="skip_next">skip_next</span>
+<span class="text-[10px]">Next</span>
+</button>
+<button class="flex flex-col items-center gap-xs text-on-surface-variant">
+<span class="material-symbols-outlined" data-icon="queue_music">queue_music</span>
+<span class="text-[10px]">Queue</span>
+</button>
+</footer>
+<!-- FAB (Conditional Branding) -->
+<button class="fixed bottom-8 right-8 w-16 h-16 rounded-full bg-gradient-to-br from-[#00daf3] to-[#aa00a5] flex items-center justify-center text-white shadow-[0px_8px_24px_rgba(170,0,165,0.4)] hover:scale-110 active:scale-95 transition-all z-[60] hidden md:flex">
+<span class="material-symbols-outlined text-3xl" data-icon="add">add</span>
+</button>
+<script>
+        // Micro-interaction for buttons
+        document.querySelectorAll('.neumorphic-convex').forEach(button => {
+            button.addEventListener('mousedown', () => {
+                button.style.boxShadow = 'inset 4px 4px 8px #D1D9E6, inset -4px -4px 8px #FFFFFF';
+                button.style.transform = 'scale(0.98)';
+            });
+            button.addEventListener('mouseup', () => {
+                button.style.boxShadow = '';
+                button.style.transform = '';
+            });
+            button.addEventListener('mouseleave', () => {
+                button.style.boxShadow = '';
+                button.style.transform = '';
+            });
+        });
+
+        // Simulating quality selector logic
+        const selectors = document.querySelectorAll('.neumorphic-convex-sm, .neumorphic-concave');
+        selectors.forEach(selector => {
+            selector.addEventListener('click', () => {
+                selectors.forEach(s => {
+                    s.classList.remove('neumorphic-concave');
+                    s.classList.add('neumorphic-convex-sm');
+                    const dot = s.querySelector('.bg-secondary');
+                    if (dot) dot.classList.add('hidden');
+                });
+                selector.classList.remove('neumorphic-convex-sm');
+                selector.classList.add('neumorphic-concave');
+                const activeDot = selector.querySelector('.bg-secondary, .hidden');
+                if (activeDot) activeDot.classList.remove('hidden');
+            });
+        });
+    </script>
+
+
+</body></html>
