@@ -143,50 +143,8 @@ function getDownload(id) {
   return db.prepare('SELECT * FROM downloads WHERE id = ?').get(id);
 }
 
-function getHistory({ page = 1, limit = 20, search = '', status = '', fileType = '', sortBy = 'created_at', order = 'DESC' } = {}) {
-  const offset = (page - 1) * limit;
-
-  // Allowlist for sort column and order
-  const allowedSort = ['created_at', 'title', 'status', 'total_bytes', 'completed_at'];
-  const sortCol = allowedSort.includes(sortBy) ? sortBy : 'created_at';
-  const sortOrder = order === 'ASC' ? 'ASC' : 'DESC';
-
-  let where = 'WHERE 1=1';
-  const params = [];
-
-  if (search) {
-    where += ' AND (title LIKE ? OR url LIKE ? OR author LIKE ?)';
-    const q = `%${search}%`;
-    params.push(q, q, q);
-  }
-  if (status) {
-    where += ' AND status = ?';
-    params.push(status);
-  }
-  if (fileType) {
-    where += ' AND file_type = ?';
-    params.push(fileType);
-  }
-
-  const rows = db.prepare(`
-    SELECT * FROM downloads ${where}
-    ORDER BY ${sortCol}${sortCol === 'title' ? ' COLLATE NOCASE' : ''} ${sortOrder}, rowid DESC
-    LIMIT ? OFFSET ?
-  `).all(...params, limit, offset);
-
-  const countRow = db.prepare(`SELECT COUNT(*) as count FROM downloads ${where}`).get(...params);
-
-  return { rows, total: countRow.count, page, limit };
-}
-
 function deleteDownload(id) {
   return db.prepare('DELETE FROM downloads WHERE id = ?').run(id);
-}
-
-function clearHistory() {
-  return db.prepare(
-    "DELETE FROM downloads WHERE status IN ('completed', 'failed', 'cancelled')"
-  ).run();
 }
 
 // ─── Stats ────────────────────────────────────────────────────────────────────
@@ -253,9 +211,7 @@ module.exports = {
   insertDownload,
   updateDownload,
   getDownload,
-  getHistory,
   deleteDownload,
-  clearHistory,
   getStats,
   incrementDailyStat,
   getSetting,

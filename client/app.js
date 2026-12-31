@@ -7,7 +7,6 @@ const API = {
   DOWNLOAD: '/api/download',
   QUEUE:    '/api/download/queue',
   STATS:    '/api/stats',
-  HISTORY:  '/api/history',
   SYSTEM:   '/api/system'
 };
 
@@ -101,22 +100,15 @@ const Prefs = {
   get folder() { return this.get('folder', ''); }
 };
 
-// ─── Ice lettering (drawn by .ice in styles.css) ────────────────────────────
+// ─── Heading text helper ────────────────────────────────────────────────────
 const Ice = {
-  _wrap(text, inner) {
-    return `<span class="sr-only">${esc(text)}</span><span aria-hidden="true">${inner}</span>`;
-  },
-  /** One block of ice per letter, for the app's own headings */
+  /** Keep headings clean and readable with native SF Pro rendering */
   letters(el) {
-    const text = el.textContent.trim();
-    el.innerHTML = this._wrap(text, text.split(' ').map(word => `<span class="word">${
-      [...word].map(ch => `<i class="ice" data-c="${esc(ch)}">${esc(ch)}</i>`).join('')
-    }</span>`).join(' '));
+    el.textContent = el.textContent.trim();
   },
-  /** One block per word: safe for scripts such as Hindi, whose letters join up */
+  /** Escape dynamic media titles cleanly */
   words(text) {
-    const t = String(text ?? '');
-    return this._wrap(t, t.split(/\s+/).filter(Boolean).map(w => `<i class="ice" data-c="${esc(w)}">${esc(w)}</i>`).join(' '));
+    return esc(text);
   }
 };
 
@@ -218,13 +210,20 @@ const Nav = {
     window.scrollTo(0, 0);
     if (section !== 'downloader') $('metaVideoEmbed').pause();
     if (section === 'queue') QueueUI.load();
-    if (section === 'history') HistoryUI.load();
   }
 };
 
-// ─── Dark and light wood (theme.js applies the saved choice before first paint) ──
+// ─── Appearance & accent color (theme.js applies saved choices before first paint) ──
 const Theme = {
-  MODES: [['auto', 'Automatic', 'contrast'], ['dark', 'Black wood', 'dark_mode'], ['light', 'Light wood', 'light_mode']],
+  MODES: [['auto', 'Automatic', 'contrast'], ['dark', 'Dark', 'dark_mode'], ['light', 'Light', 'light_mode']],
+  ACCENTS: [
+    ['golden-gate',   'Golden Gate',   '#e85d3f'],
+    ['pacific-blue',  'Pacific Blue',  '#0071e3'],
+    ['sierra-pine',   'Sierra Pine',   '#248a3d'],
+    ['sonoma-violet', 'Sonoma Violet', '#7c3aed'],
+    ['mojave-rose',   'Mojave Rose',   '#e11d48'],
+    ['solar-yellow',  'Solar Yellow',  '#eab308']
+  ],
 
   init() {
     const box = $('modePicker');
@@ -234,24 +233,72 @@ const Theme = {
       const btn = e.target.closest('button');
       if (btn) this.set(btn.value);
     });
+
+    const accentBox = $('accentPicker');
+    if (accentBox) {
+      accentBox.innerHTML = this.ACCENTS.map(([key, label, color]) =>
+        `<button type="button" class="accent-chip" data-accent-choice="${key}" title="${label}" aria-label="${label}" style="--chip:${color}">
+          <span class="accent-dot"></span>
+          <span class="accent-label">${label}</span>
+        </button>`).join('');
+      accentBox.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-accent-choice]');
+        if (btn) this.setAccent(btn.dataset.accentChoice);
+      });
+    }
+
+    const sideBox = $('sidebarAccentPicker');
+    if (sideBox) {
+      sideBox.innerHTML = this.ACCENTS.map(([key, label, color]) =>
+        `<button type="button" class="accent-mini" data-accent-choice="${key}" title="${label}" aria-label="Theme color: ${label}" style="--chip:${color}"></button>`).join('');
+      sideBox.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-accent-choice]');
+        if (btn) this.setAccent(btn.dataset.accentChoice);
+      });
+    }
+
     $('modeBtn').addEventListener('click', () => this.set(this.current === 'dark' ? 'light' : 'dark'));
     document.addEventListener('modechange', () => this.show());
     this.show();
   },
 
   get current() { return document.documentElement.dataset.mode; },
+  get accent() { return document.documentElement.dataset.accent || 'golden-gate'; },
 
   set(mode) {
     localStorage.setItem('sonic_mode', mode);
     window.applyMode();
   },
 
+  setAccent(accent) {
+    localStorage.setItem('sonic_accent', accent);
+    window.applyMode();
+  },
+
   show() {
     const saved = localStorage.getItem('sonic_mode') || 'auto';
     qsa('#modePicker button').forEach(b => b.setAttribute('aria-pressed', b.value === saved));
+    qsa('[data-accent-choice]').forEach(b => b.setAttribute('aria-pressed', b.dataset.accentChoice === this.accent));
     const next = this.current === 'dark' ? 'light' : 'dark';
     $('modeBtn').innerHTML = `${icon(`${next}_mode`)}<span>${next === 'dark' ? 'Dark' : 'Light'} mode</span>`;
     $('modeBtn').setAttribute('aria-label', `Switch to ${next} mode`);
+    this.updateFavicon();
+  },
+
+  updateFavicon() {
+    const fav = $('favicon');
+    if (!fav) return;
+    const map = {
+      'golden-gate':   ['#ff7e5f', '#d64527', '#fff'],
+      'pacific-blue':  ['#38a0ff', '#0055b3', '#fff'],
+      'sierra-pine':   ['#3ad268', '#1a6e30', '#fff'],
+      'sonoma-violet': ['#9f67ff', '#5b21b6', '#fff'],
+      'mojave-rose':   ['#ff5d7d', '#be123c', '#fff'],
+      'solar-yellow':  ['#facc15', '#ca8a04', '#1c1917']
+    };
+    const [c1, c2, stroke] = map[this.accent] || map['golden-gate'];
+    const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='${c1}'/><stop offset='1' stop-color='${c2}'/></linearGradient></defs><rect width='32' height='32' rx='8' fill='url(%23g)'/><path d='M16 7v12m-5.5-5.5L16 19l5.5-5.5M9 24h14' fill='none' stroke='${stroke}' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'/></svg>`;
+    fav.href = `data:image/svg+xml,${encodeURIComponent(svg)}`;
   }
 };
 
@@ -282,11 +329,9 @@ const SocketClient = {
     });
     socket.on('download-completed', (data) => {
       Toast.success(`Finished: ${data.title}`);
-      if (Nav.currentSection === 'history') HistoryUI.load();
     });
     socket.on('download-failed', (data) => {
       Toast.error(`${data.title}: ${data.error}`);
-      if (Nav.currentSection === 'history') HistoryUI.load();
     });
     ['download-paused', 'download-cancelled'].forEach(ev => socket.on(ev, ({ id }) => LiveBar.remove(id)));
     socket.on('queue-updated', (data) => QueueUI.render(data));
@@ -1379,7 +1424,7 @@ const QueueUI = {
     if (action === 'cancel') {
       const ok = await UIModal.confirm({
         title: 'Cancel this download?',
-        message: 'The part downloaded so far will be deleted. You can restart it later from History.',
+        message: 'The part downloaded so far will be deleted.',
         icon: 'cancel',
         confirmText: 'Cancel download',
         cancelText: 'Keep it'
@@ -1395,123 +1440,6 @@ const QueueUI = {
     const res = await apiFetch(`${API.DOWNLOAD}/${action}`, { method: 'POST' });
     if (res.success) Toast.info(`${res.count} download${res.count === 1 ? '' : 's'} ${done}.`);
     else Toast.error(res.error);
-    this.load();
-  }
-};
-
-// ─── History ────────────────────────────────────────────────────────────────
-const HistoryUI = {
-  page: 1,
-  pages: 1,
-  rows: [],
-
-  init() {
-    const restart = () => { this.page = 1; this.load(); };
-    $('historySearchInput').addEventListener('input', debounce(restart, 300));
-    ['historyStatusFilter', 'historyTypeFilter', 'historySortFilter'].forEach(id => $(id).addEventListener('change', restart));
-    $('btnHistoryPrev').addEventListener('click', () => { this.page--; this.load(); });
-    $('btnHistoryNext').addEventListener('click', () => { this.page++; this.load(); });
-    $('historyClearBtn').addEventListener('click', () => this.clear());
-    $('historyRows').addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-action]');
-      if (!btn) return;
-      const row = this.rows.find(r => r.id === btn.closest('.item-card').dataset.id);
-      if (row) this[btn.dataset.action](row);
-    });
-  },
-
-  async load() {
-    const sortBy = $('historySortFilter').value;
-    const params = new URLSearchParams({
-      page: this.page,
-      limit: 10,
-      search: $('historySearchInput').value,
-      status: $('historyStatusFilter').value,
-      type: $('historyTypeFilter').value,
-      sortBy,
-      order: sortBy === 'title' ? 'ASC' : 'DESC'
-    });
-    const request = this._request = {}; // ignore replies that arrive after a newer request
-    const res = await apiFetch(`${API.HISTORY}?${params}`);
-    if (request !== this._request) return;
-    if (!res.success) return Toast.error(res.error);
-
-    this.pages = res.pagination.pages || 1;
-    if (this.page > this.pages) { this.page = this.pages; return this.load(); } // last row of a page was deleted
-    this.rows = res.data;
-    $('historyPaginationInfo').textContent = `Page ${this.page} of ${this.pages} · ${res.pagination.total} item${res.pagination.total === 1 ? '' : 's'}`;
-    $('btnHistoryPrev').disabled = this.page <= 1;
-    $('btnHistoryNext').disabled = this.page >= this.pages;
-    $('historyRows').innerHTML = this.rows.length
-      ? this.rows.map(r => this.row(r)).join('')
-      : `<div class="empty-state">${icon('history')}<b>Nothing here yet</b><p>Downloads that match these filters will show up here.</p></div>`;
-  },
-
-  row(r) {
-    const btn = (action, ic, label, cls = '') =>
-      `<button class="btn-round ${cls}" data-action="${action}" title="${label}" aria-label="${label}">${icon(ic)}</button>`;
-    const done = r.status === 'completed';
-    return `
-      <article class="item-card" data-id="${esc(r.id)}">
-        ${thumb(r)}
-        <div class="item-main">
-          <div class="item-title" title="${esc(r.title)}">${esc(r.title)}</div>
-          <div class="item-meta">
-            ${done ? '' : `<span class="pill ${r.status}">${STATUS[r.status]?.label || esc(r.status)}</span>`}
-            <span>${esc(r.format).toUpperCase()}</span>
-            ${r.total_bytes ? `<span>${formatBytes(r.total_bytes)}</span>` : ''}
-            <span>${formatDate(r.completed_at || r.created_at)}</span>
-          </div>
-          ${r.status === 'failed' && r.error_message ? `<p class="item-error">${esc(r.error_message)}</p>` : ''}
-        </div>
-        <div class="item-actions">
-          ${done && isLocal ? btn('reveal', 'folder_open', 'Show in folder', 'go') : ''}
-          ${done ? `<a class="btn-round" href="${API.DOWNLOAD}/file/${esc(r.id)}" title="Save a copy" aria-label="Save a copy">${icon('download')}</a>` : ''}
-          ${['failed', 'cancelled'].includes(r.status) ? btn('retry', 'refresh', 'Try again', 'go') : ''}
-          ${btn('remove', 'delete', 'Remove', 'danger')}
-        </div>
-      </article>`;
-  },
-
-  async reveal(row) {
-    const res = await apiFetch(`${API.SYSTEM}/reveal/${row.id}`, { method: 'POST' });
-    if (!res.success) Toast.warning(res.error);
-  },
-
-  async retry(row) {
-    const res = await apiFetch(`${API.DOWNLOAD}/retry/${row.id}`, { method: 'POST', body: { browser: Prefs.browser } });
-    if (!res.success) return Toast.error(res.error);
-    Nav.navigate('queue');
-  },
-
-  async remove(row) {
-    const ok = await UIModal.confirm({
-      title: 'Remove from history?',
-      message: row.title,
-      icon: 'delete',
-      confirmText: 'Remove',
-      checkbox: row.status === 'completed' ? 'Also delete the downloaded file' : ''
-    });
-    if (!ok) return;
-    const res = await apiFetch(`${API.HISTORY}/${row.id}${ok.checked ? '?file=1' : ''}`, { method: 'DELETE' });
-    if (!res.success) Toast.error(res.error);
-    else if (ok.checked) Toast.info(res.fileDeleted ? 'Removed, and the file was deleted.' : 'Removed. The file was already gone.');
-    else Toast.info('Removed from history.');
-    this.load();
-  },
-
-  async clear() {
-    const ok = await UIModal.confirm({
-      title: 'Clear the whole history?',
-      message: 'This empties the list of completed, failed and cancelled downloads. Your downloaded files stay where they are.',
-      icon: 'delete_sweep',
-      confirmText: 'Clear history'
-    });
-    if (!ok) return;
-    const res = await apiFetch(`${API.HISTORY}/clear`, { method: 'DELETE' });
-    if (!res.success) return Toast.error(res.error);
-    Toast.info(`${res.count} item${res.count === 1 ? '' : 's'} cleared.`);
-    this.page = 1;
     this.load();
   }
 };
@@ -1561,7 +1489,7 @@ const Settings = {
   async reset() {
     const ok = await UIModal.confirm({
       title: 'Reset the app?',
-      message: 'This stops all downloads, empties the queue and history, clears your settings, and deletes the files in the app’s own downloads folder. Files you saved to other folders are kept. This cannot be undone.',
+      message: 'This stops all downloads, empties the queue, clears your settings, and deletes the files in the app’s own downloads folder. Files you saved to other folders are kept. This cannot be undone.',
       icon: 'delete_forever',
       confirmText: 'Reset everything',
       typeToConfirm: 'RESET'
@@ -1591,7 +1519,6 @@ document.addEventListener('DOMContentLoaded', () => {
   Downloader.init();
   VideoPlayer.init();
   QueueUI.init();
-  HistoryUI.init();
   Settings.init();
   SocketClient.init();
   QueueUI.load();

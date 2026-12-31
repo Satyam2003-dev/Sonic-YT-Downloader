@@ -21,7 +21,6 @@ const { ensureFfmpeg }          = require('./services/ffmpegService');
 // Routes
 const analyzeRouter  = require('./routes/analyze');
 const downloadRouter = require('./routes/download');
-const historyRouter  = require('./routes/history');
 const statsRouter    = require('./routes/stats');
 const systemRouter   = require('./routes/system');
 const musicRouter    = require('./routes/music');
@@ -88,7 +87,6 @@ app.use(express.static(path.join(__dirname, '../client'), {
 // ─── API Routes ───────────────────────────────────────────────────────────────
 app.use('/api/analyze',  analyzeRouter);
 app.use('/api/download', downloadRouter);
-app.use('/api/history',  historyRouter);
 app.use('/api/stats',    statsRouter);
 app.use('/api/system',   systemRouter);
 app.use('/api/music',    musicRouter);

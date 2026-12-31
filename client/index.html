@@ -5,28 +5,45 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Sonic | YT Downloader</title>
   <meta name="description" content="Download YouTube videos, music and playlists to your own computer.">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%233c2616'/%3E%3Cpath d='M16 6v13m-6-6 6 6 6-6M8 25h16' fill='none' stroke='%23000' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M16 6v13m-6-6 6 6 6-6M8 25h16' fill='none' stroke='%23a9e1ff' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="icon" id="favicon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23ff7b54'/%3E%3Cstop offset='1' stop-color='%23d94a2b'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='8' fill='url(%23g)'/%3E%3Cpath d='M16 7v12m-5.5-5.5L16 19l5.5-5.5M9 24h14' fill='none' stroke='%23fff' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
-  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,600,1,0&display=block" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,500,1,0&display=block" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,500,1,0&display=block" rel="stylesheet">
   <script src="theme.js"></script>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+  <div class="ambient-bg" aria-hidden="true">
+    <div class="ambient-orb orb-1"></div>
+    <div class="ambient-orb orb-2"></div>
+    <div class="ambient-orb orb-3"></div>
+  </div>
   <div class="app">
 
     <aside class="sidebar">
+      <div class="window-dots" aria-hidden="true">
+        <span></span><span></span><span></span>
+      </div>
       <div class="brand">
-        <div class="brand-title lettering">Sonic</div>
-        <div class="brand-subtitle">YT Downloader</div>
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="22" height="22">
+            <path d="M16 6v13m-6-6 6 6 6-6M8 25h16" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <div class="brand-title lettering">Sonic</div>
+          <div class="brand-subtitle">YT Downloader</div>
+        </div>
       </div>
       <nav class="nav" aria-label="Main">
+        <div class="nav-label" aria-hidden="true">Workspace</div>
         <button type="button" class="nav-item active" data-section="downloader"><span class="material-symbols-outlined" aria-hidden="true">download</span><span>Downloader</span></button>
         <button type="button" class="nav-item" data-section="queue"><span class="material-symbols-outlined" aria-hidden="true">list_alt</span><span>Queue</span><span class="queue-badge" hidden>0</span></button>
-        <button type="button" class="nav-item" data-section="history"><span class="material-symbols-outlined" aria-hidden="true">history</span><span>History</span></button>
         <button type="button" class="nav-item" data-section="settings"><span class="material-symbols-outlined" aria-hidden="true">settings</span><span>Settings</span></button>
       </nav>
+      <div class="accent-bar" id="sidebarAccentPicker" role="group" aria-label="Theme color"></div>
       <button type="button" class="btn mode-btn" id="modeBtn"></button>
       <div class="server-status" role="status"><span class="status-dot"></span><span id="serverStatusLabel">Connecting...</span></div>
     </aside>
@@ -40,9 +57,10 @@
           <div class="progress"><div class="progress-fill" id="liveBarFill"></div></div>
         </div>
 
-        <header class="page-head">
+        <header class="page-head hero-head">
+          <div class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span><span>4K Video · Playlists · Lossless Audio</span></div>
           <h1 class="lettering">Downloader</h1>
-          <p>Paste a YouTube link, choose the quality, and save it to your computer.</p>
+          <p>Paste a YouTube link, choose your quality, and save it straight to your computer.</p>
         </header>
 
         <form class="panel url-form" id="urlForm">
@@ -249,35 +267,12 @@
           </div>
         </header>
         <div class="stats plank">
-          <div class="stat"><b id="statActive">0</b><span>Active</span></div>
-          <div class="stat"><b id="statQueued">0</b><span>Waiting</span></div>
-          <div class="stat"><b id="statPaused">0</b><span>Paused</span></div>
-          <div class="stat"><b id="statCompleted">0</b><span>Completed</span></div>
+          <div class="stat"><div class="stat-top"><span class="stat-icon" aria-hidden="true"><span class="material-symbols-outlined">downloading</span></span><span>Active</span></div><b id="statActive">0</b></div>
+          <div class="stat"><div class="stat-top"><span class="stat-icon" aria-hidden="true"><span class="material-symbols-outlined">schedule</span></span><span>Waiting</span></div><b id="statQueued">0</b></div>
+          <div class="stat"><div class="stat-top"><span class="stat-icon" aria-hidden="true"><span class="material-symbols-outlined">pause_circle</span></span><span>Paused</span></div><b id="statPaused">0</b></div>
+          <div class="stat"><div class="stat-top"><span class="stat-icon" aria-hidden="true"><span class="material-symbols-outlined">check_circle</span></span><span>Completed</span></div><b id="statCompleted">0</b></div>
         </div>
         <div class="item-list" id="queueList"></div>
-      </section>
-
-      <!-- History -->
-      <section id="section-history" class="section" aria-label="History">
-        <header class="page-head with-actions">
-          <div><h1 class="lettering">History</h1><p>Find, open and manage your past downloads.</p></div>
-          <div class="actions">
-            <a class="btn" href="/api/history/export" download><span class="material-symbols-outlined" aria-hidden="true">table_view</span><span>Export CSV</span></a>
-            <button type="button" class="btn danger" id="historyClearBtn"><span class="material-symbols-outlined" aria-hidden="true">delete_sweep</span><span>Clear</span></button>
-          </div>
-        </header>
-        <div class="panel filters">
-          <div class="field"><span class="material-symbols-outlined" aria-hidden="true">search</span><input type="search" id="historySearchInput" placeholder="Search title, channel or link..." autocomplete="off" aria-label="Search history"></div>
-          <select id="historyStatusFilter" aria-label="Status"><option value="completed">Completed</option><option value="failed">Failed</option><option value="cancelled">Cancelled</option></select>
-          <select id="historyTypeFilter" aria-label="Type"><option value="">Video and audio</option><option value="video">Video</option><option value="audio">Audio</option></select>
-          <select id="historySortFilter" aria-label="Sort by"><option value="created_at">Newest first</option><option value="title">Title A–Z</option><option value="total_bytes">Largest first</option></select>
-        </div>
-        <div class="item-list" id="historyRows"></div>
-        <div class="pagination">
-          <button type="button" class="btn" id="btnHistoryPrev" disabled><span class="material-symbols-outlined" aria-hidden="true">chevron_left</span><span>Previous</span></button>
-          <span id="historyPaginationInfo"></span>
-          <button type="button" class="btn" id="btnHistoryNext" disabled><span>Next</span><span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></button>
-        </div>
       </section>
 
       <!-- Settings -->
@@ -285,12 +280,13 @@
         <header class="page-head"><h1 class="lettering">Settings</h1><p>Your choices are saved on this device.</p></header>
 
         <div class="panel settings">
-          <h2 class="lettering">Look</h2>
-          <div class="setting"><div><b>Wood</b><small>Automatic follows your computer.</small></div><div class="swatches" id="modePicker"></div></div>
+          <h2 class="settings-head"><span class="settings-icon appearance" aria-hidden="true"><span class="material-symbols-outlined">palette</span></span><span class="lettering">Appearance</span></h2>
+          <div class="setting"><div><b>Theme</b><small>Automatic follows your Mac appearance settings.</small></div><div class="swatches" id="modePicker"></div></div>
+          <div class="setting"><div><b>Accent color</b><small>Shifts buttons, highlights, progress bars, and ambient glow.</small></div><div class="accent-picker" id="accentPicker" role="group" aria-label="Accent color"></div></div>
         </div>
 
         <div class="panel settings">
-          <h2 class="lettering">Downloads</h2>
+          <h2 class="settings-head"><span class="settings-icon downloads" aria-hidden="true"><span class="material-symbols-outlined">download</span></span><span class="lettering">Downloads</span></h2>
           <div class="setting" id="folderRow">
             <label for="prefFolder"><b>Save to</b><small>Pick one folder, or be asked every time.</small></label>
             <select id="prefFolder">
@@ -315,9 +311,9 @@
         </div>
 
         <div class="panel settings">
-          <h2 class="lettering">Reset</h2>
+          <h2 class="settings-head"><span class="settings-icon reset" aria-hidden="true"><span class="material-symbols-outlined">restart_alt</span></span><span class="lettering">Reset</span></h2>
           <div class="setting">
-            <div><b>Start fresh</b><small>Stops downloads, clears the queue, history and settings, and deletes the files in the app’s own downloads folder. Files saved to other folders are kept.</small></div>
+            <div><b>Start fresh</b><small>Stops downloads, clears the queue and settings, and deletes the files in the app’s own downloads folder. Files saved to other folders are kept.</small></div>
             <button type="button" class="btn danger" id="triggerResetBtn"><span class="material-symbols-outlined" aria-hidden="true">delete_forever</span><span>Reset app</span></button>
           </div>
         </div>
