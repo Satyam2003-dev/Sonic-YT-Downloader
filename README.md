@@ -2,6 +2,16 @@
 
 Download video and audio from almost any site — YouTube, Instagram, TikTok, X, Facebook, Bilibili, Vimeo, Twitch, Reddit, SoundCloud and the 1000+ others that [yt-dlp](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) supports — straight to your computer, in a matte interface with real 3D depth.
 
+## Screenshots
+
+| Dark | Light |
+|---|---|
+| ![Downloader page in dark mode](docs/screenshots/dark.jpg) | ![Downloader page in light mode](docs/screenshots/light.jpg) |
+
+Files found on a page, ready to pick and download:
+
+![A page analyzed into a checklist of its files](docs/screenshots/files.jpg)
+
 ## Features
 
 - **Any site**: paste a link to a video, post, playlist, channel or album; the app works out what it is
