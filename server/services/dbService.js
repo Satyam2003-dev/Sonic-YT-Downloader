@@ -15,7 +15,7 @@ try {
 }
 const path = require('path');
 const fs = require('fs');
-require('dotenv').config({ path: path.join(__dirname, '../.env') });
+require('dotenv').config({ path: path.join(__dirname, '../.env'), quiet: true });
 
 const { fromRoot } = require('../paths');
 const DB_PATH = fromRoot(process.env.DB_PATH || './server/database/ytdownload.db');
@@ -221,8 +221,23 @@ function getUnfinished() {
   ).all();
 }
 
+/** Finished, failed and cancelled downloads, newest first */
+function getHistory(limit = 60) {
+  return db.prepare(`
+    SELECT * FROM downloads WHERE status IN ('completed', 'failed', 'cancelled')
+    ORDER BY COALESCE(completed_at, started_at, created_at) DESC, rowid DESC LIMIT ?
+  `).all(limit);
+}
+
+/** Forget the history. Only the records go; the downloaded files stay where they are. */
+function clearHistory() {
+  return db.prepare("DELETE FROM downloads WHERE status IN ('completed', 'failed', 'cancelled')").run().changes;
+}
+
 module.exports = {
   db,
+  getHistory,
+  clearHistory,
   getUnfinished,
   insertDownload,
   updateDownload,

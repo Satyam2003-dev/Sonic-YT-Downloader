@@ -373,6 +373,10 @@ const SocketClient = {
       Toast.error(`${data.title}: ${data.error}`);
     });
     ['download-paused', 'download-cancelled'].forEach(ev => socket.on(ev, ({ id }) => LiveBar.remove(id)));
+    // A finished or failed item leaves the queue and joins the history
+    ['download-completed', 'download-failed', 'download-cancelled'].forEach(ev => socket.on(ev, () => {
+      if (Nav.currentSection === 'queue') QueueUI.loadHistory();
+    }));
     socket.on('queue-updated', (data) => QueueUI.render(data));
   },
 
@@ -446,6 +450,17 @@ const Downloader = {
         input.focus();
         Toast.warning('The browser blocked clipboard access. Paste with Cmd/Ctrl + V instead.');
       }
+    });
+
+    // Paste anywhere on the page (outside a text box) to look a link up straight away
+    document.addEventListener('paste', (e) => {
+      if (e.target.closest?.('input, textarea, select') || document.querySelector('.modal-overlay.active')) return;
+      const link = normalizeUrl(e.clipboardData?.getData('text') || '');
+      if (!/^https?:\/\//i.test(link)) return;
+      e.preventDefault();
+      if (Nav.currentSection !== 'downloader') Nav.navigate('downloader');
+      input.value = link;
+      this.analyze();
     });
 
     $('tabVideo').addEventListener('click', () => this.setType('video'));
@@ -1493,6 +1508,11 @@ const QueueUI = {
       if (btn) this.act(btn.dataset.action, btn.closest('.item-card').dataset.id);
     });
     this.refresh = debounce(() => this.load(), 100);
+    $('historyList').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-history]');
+      if (btn) this.historyAct(btn.dataset.history, btn.closest('.item-card').dataset.id);
+    });
+    $('clearHistoryBtn').addEventListener('click', () => this.clearHistory());
   },
 
   async load() {
@@ -1514,6 +1534,7 @@ const QueueUI = {
     if (Nav.currentSection !== 'queue') return;
 
     this.loadStats();
+    this.loadHistory();
     Motion.count($('statActive'), active);
     Motion.count($('statQueued'), queued);
     Motion.count($('statPaused'), paused);
@@ -1532,8 +1553,73 @@ const QueueUI = {
     if (key) list.querySelector(`[data-id="${key[0]}"] [data-action="${key[1]}"]`)?.focus();
   },
 
+  // — History: what finished, failed or was cancelled —
+  async loadHistory() {
+    const res = await apiFetch(`${API.DOWNLOAD}/history`);
+    if (!res.success) return;
+    const sig = JSON.stringify(res.data.map(i => [i.id, i.status, i.missing]));
+    if (sig === this._historySig) return; // nothing changed: leave the list (and focus) alone
+    this._historySig = sig;
+    $('historyHead').hidden = res.data.length === 0;
+    $('historyList').innerHTML = res.data.map(i => this.historyCard(i)).join('');
+  },
+
+  historyCard(item) {
+    const btn = (action, ic, label, cls = '') =>
+      `<button class="btn-round ${cls}" data-history="${action}" title="${label}" aria-label="${label}">${icon(ic)}</button>`;
+    const done = item.status === 'completed' && !item.missing;
+    const when = formatDate(item.completed_at || item.started_at || item.created_at);
+    const note = item.status === 'failed' ? item.error_message
+      : item.missing ? 'The file was moved or deleted.' : '';
+    return `
+      <article class="item-card past" data-id="${esc(item.id)}">
+        ${thumb(item)}
+        <div class="item-main">
+          <div class="item-title" title="${esc(item.title)}">${esc(item.title)}</div>
+          <div class="item-meta">
+            <span class="pill ${item.status}">${STATUS[item.status]?.label || esc(item.status)}</span>
+            <span>${esc(FORMAT_LABEL[item.format] || String(item.format).toUpperCase())}</span>
+            ${item.total_bytes ? `<span>${formatBytes(item.total_bytes)}</span>` : ''}
+            <span>${esc(when)}</span>
+          </div>
+          ${note ? `<div class="item-error">${esc(note)}</div>` : ''}
+        </div>
+        <div class="item-actions">
+          ${done && isLocal ? btn('reveal', 'folder_open', 'Show in folder') : ''}
+          ${done ? `<a class="btn-round" href="${API.DOWNLOAD}/file/${esc(item.id)}" download title="Save to this device" aria-label="Save to this device">${icon('download')}</a>` : ''}
+          ${['failed', 'cancelled'].includes(item.status) ? btn('retry', 'restart_alt', 'Try again', 'go') : ''}
+        </div>
+      </article>`;
+  },
+
+  async historyAct(action, id) {
+    const res = action === 'reveal'
+      ? await apiFetch(`${API.SYSTEM}/reveal/${id}`, { method: 'POST' })
+      : await apiFetch(`${API.DOWNLOAD}/retry/${id}`, { method: 'POST', body: { browser: Prefs.browser } });
+    if (!res.success) Toast.error(res.error);
+    else if (action === 'retry') Toast.info('Trying again.');
+    this._historySig = '';
+    this.load();
+  },
+
+  async clearHistory() {
+    const ok = await UIModal.confirm({
+      title: 'Clear the history?',
+      message: 'The list is emptied. The files you downloaded stay where they are.',
+      icon: 'history',
+      confirmText: 'Clear history'
+    });
+    if (!ok) return;
+    const res = await apiFetch(`${API.DOWNLOAD}/history/clear`, { method: 'POST' });
+    if (!res.success) return Toast.error(res.error);
+    this._historySig = '';
+    this.loadHistory();
+  },
+
   card(item) {
     const pct = item.progress || 0;
+    // A cut is fetched through ffmpeg, which reports no percentage: show that it is moving
+    const unknown = (item.clip_start > 0 || item.clip_end > 0) && pct === 0 && item.status === 'downloading';
     const btn = (action, ic, label, cls = '') =>
       `<button class="btn-round ${cls}" data-action="${action}" title="${label}" aria-label="${label}">${icon(ic)}</button>`;
     return `
@@ -1546,9 +1632,9 @@ const QueueUI = {
             <span>${esc(FORMAT_LABEL[item.format] || String(item.format).toUpperCase())}</span>
             <span data-f="info">${esc(describe(item))}</span>
           </div>
-          <div class="progress"><div class="progress-fill" data-f="fill" style="width:${pct}%"></div></div>
+          <div class="progress${unknown ? ' unknown' : ''}"><div class="progress-fill" data-f="fill" style="width:${pct}%"></div></div>
         </div>
-        <div class="item-percent" data-f="percent">${Math.floor(pct)}%</div>
+        <div class="item-percent" data-f="percent">${unknown ? '' : `${Math.floor(pct)}%`}</div>
         <div class="item-actions">
           ${['downloading', 'waiting'].includes(item.status) ? btn('pause', 'pause', 'Pause') : ''}
           ${item.status === 'paused' ? btn('resume', 'play_arrow', 'Resume', 'go') : ''}
@@ -1561,8 +1647,10 @@ const QueueUI = {
     const card = document.querySelector(`#queueList [data-id="${data.id}"]`);
     if (!card) return;
     const f = name => card.querySelector(`[data-f="${name}"]`);
+    const unknown = card.querySelector('.progress.unknown');
+    if (unknown && (data.percent > 0 || data.status !== 'downloading')) unknown.classList.remove('unknown');
     f('fill').style.width = `${data.percent || 0}%`;
-    f('percent').textContent = `${Math.floor(data.percent || 0)}%`;
+    f('percent').textContent = card.querySelector('.progress.unknown') ? '' : `${Math.floor(data.percent || 0)}%`;
     f('info').textContent = describe(data);
     f('status').textContent = STATUS[data.status]?.label || data.status;
     f('status').className = `pill ${data.status}`;

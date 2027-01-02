@@ -24,6 +24,8 @@ Files found on a page, ready to pick and download:
 - **Second method**: a failed download is retried once in a slower, simpler way before an error is shown
 - **About page**: which sites are supported (with a search over every yt-dlp extractor), what each format is for, and the limits
 - **Live queue**: pause, resume, cancel and track downloads in real time
+- **History**: finished, failed and cancelled downloads stay listed under the queue, with *Show in folder*, *Save to this device* and *Try again*
+- **Paste anywhere**: press Cmd/Ctrl + V on the page and the link is looked up straight away
 - **3D interface**: a real rotating earth (NASA Blue Marble imagery, public domain) rendered on a small canvas, pointer-tilt surfaces, pressable controls, genie transitions and micro-animations, with no 3D library to download
 - **Fast**: icon font cut down to the glyphs in use, no blur filters on large surfaces, cached link analysis, WebSocket-first live updates
 - **6 accent colors**, dark / light / automatic modes, desktop and mobile layouts

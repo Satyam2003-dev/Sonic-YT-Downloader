@@ -3247,3 +3247,20 @@ html .format-card:hover { box-shadow: 0 3px 0 var(--glass-bevel-bottom); }
 .floor { opacity: 0.28; }
 .chips li { box-shadow: none; }
 .tag { border: 1px solid transparent; }
+
+/* ── History under the queue ───────────────────────────── */
+.history-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; }
+.history-head h2 { display: flex; align-items: center; gap: 8px; font-size: 1.1rem; font-weight: 650; color: var(--text-primary); }
+.history-head h2 .material-symbols-outlined { color: var(--accent); }
+.item-card.past { padding: 12px 16px; }
+.item-card.past .thumb { width: 92px; }
+.item-card.past .item-error { color: var(--text-secondary); }
+.item-card.past .pill.failed + span ~ .item-error, .item-card.past .pill.failed ~ * { }
+a.btn-round { text-decoration: none; }
+
+/* A download whose size is not known yet: a short bar travelling along the track */
+.progress.unknown .progress-fill { width: 32% !important; animation: travel 1.3s ease-in-out infinite; }
+@keyframes travel { from { transform: translateX(-110%); } to { transform: translateX(330%); } }
+@media (prefers-reduced-motion: reduce) {
+  .progress.unknown .progress-fill { animation: none; width: 100% !important; opacity: 0.4; }
+}
