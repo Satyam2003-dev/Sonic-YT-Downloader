@@ -1,6 +1,6 @@
 'use strict';
 
-require('dotenv').config({ path: require('path').join(__dirname, '.env') });
+require('dotenv').config({ path: require('path').join(__dirname, '.env'), quiet: true });
 
 const express = require('express');
 const http    = require('http');
@@ -126,13 +126,13 @@ app.use('/api/music',    musicRouter);
 
 // Health check
 app.get('/api/health', (_req, res) => {
-  res.json({ status: 'ok', timestamp: new Date().toISOString(), version: '1.0.0' });
+  res.json({ status: 'ok', timestamp: new Date().toISOString(), version: require('../package.json').version });
 });
 
 app.use('/api', notFound);
 
 // ─── SPA Fallback ─────────────────────────────────────────────────────────────
-app.get('*', sendPage);
+app.get('/{*any}', sendPage); // Express 5 spelling of "every other path"
 
 // ─── Error Handler (must be last) ────────────────────────────────────────────
 app.use(errorHandler);

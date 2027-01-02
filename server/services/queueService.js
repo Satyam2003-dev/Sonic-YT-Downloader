@@ -2,11 +2,11 @@
 
 const fs = require('fs');
 const { EventEmitter } = require('events');
-const { v4: uuidv4 } = require('uuid');
+const { randomUUID } = require('crypto'); // built into Node: no package needed for ids
 const db = require('./dbService');
 const ytdlp = require('./ytdlpService');
 const files = require('./fileService');
-require('dotenv').config({ path: require('path').join(__dirname, '../.env') });
+require('dotenv').config({ path: require('path').join(__dirname, '../.env'), quiet: true });
 
 const MAX_CONCURRENT = parseInt(process.env.MAX_CONCURRENT_DOWNLOADS || '3', 10);
 const MAX_QUEUE = parseInt(process.env.MAX_QUEUE_SIZE || '200', 10);
@@ -86,7 +86,7 @@ class QueueService extends EventEmitter {
       throw err;
     }
 
-    const id = uuidv4();
+    const id = randomUUID();
 
     db.insertDownload({
       id,

@@ -14,6 +14,8 @@ router.post('/pause/:id', ctrl.pauseDownload);
 router.post('/resume/:id', ctrl.resumeDownload);
 router.post('/cancel/:id', ctrl.cancelDownload);
 router.get('/queue', ctrl.getQueue);
+router.get('/history', ctrl.getHistory);
+router.post('/history/clear', ctrl.clearHistory);
 router.get('/progress/:id', ctrl.getProgress);
 router.get('/file/:id', ctrl.serveFile);
 

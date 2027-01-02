@@ -153,6 +153,17 @@ async function getQueue(req, res) {
   res.json({ success: true, data: status });
 }
 
+async function getHistory(_req, res) {
+  const fsExists = (p) => !!p && fs.existsSync(p);
+  // `missing` tells the page that a finished file was moved or deleted since
+  const items = db.getHistory().map(it => ({ ...it, missing: it.status === 'completed' && !fsExists(it.file_path) }));
+  res.json({ success: true, data: items });
+}
+
+async function clearHistory(_req, res) {
+  res.json({ success: true, count: db.clearHistory() });
+}
+
 async function getProgress(req, res) {
   const { id } = req.params;
   const data = db.getDownload(id);
@@ -198,6 +209,8 @@ module.exports = {
   resumeDownload,
   cancelDownload,
   getQueue,
+  getHistory,
+  clearHistory,
   getProgress,
   serveFile
 };

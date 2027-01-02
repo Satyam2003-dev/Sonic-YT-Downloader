@@ -7,7 +7,7 @@ const readline = require('readline');
 const { spawn } = require('child_process');
 const { EventEmitter } = require('events');
 const { fromRoot } = require('../paths');
-require('dotenv').config({ path: path.join(__dirname, '../.env') });
+require('dotenv').config({ path: path.join(__dirname, '../.env'), quiet: true });
 
 const YTDLP_PATH = process.env.YTDLP_PATH || '';
 const DOWNLOAD_DIR = fromRoot(process.env.DOWNLOAD_DIR || './server/downloads');
