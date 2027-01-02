@@ -5,10 +5,14 @@ const { EventEmitter } = require('events');
 const { v4: uuidv4 } = require('uuid');
 const db = require('./dbService');
 const ytdlp = require('./ytdlpService');
+const files = require('./fileService');
 require('dotenv').config({ path: require('path').join(__dirname, '../.env') });
 
 const MAX_CONCURRENT = parseInt(process.env.MAX_CONCURRENT_DOWNLOADS || '3', 10);
 const MAX_QUEUE = parseInt(process.env.MAX_QUEUE_SIZE || '200', 10);
+
+// Failures that another download method cannot fix
+const FINAL_ERROR = /DRM|private|members-only|paid|signed in|age-restricted|not available in your region|unavailable|not been released|No downloadable|FFmpeg is missing|could not be converted/i;
 
 class QueueService extends EventEmitter {
   constructor() {
@@ -49,7 +53,8 @@ class QueueService extends EventEmitter {
    * Choose a file name that neither exists on disk nor is claimed by another queued download.
    * Without this, yt-dlp sees the old file and reports "already downloaded".
    */
-  _uniqueName(title, downloadPath, ext) {
+  _uniqueName(title, downloadPath, format) {
+    const ext = format === 'compat' ? 'mp4' : format; // the old-device format is still an .mp4 file
     const dir = downloadPath || ytdlp.DOWNLOAD_DIR;
     const taken = new Set();
     try {
@@ -64,7 +69,9 @@ class QueueService extends EventEmitter {
     for (let n = 1; ; n++) {
       const name = n === 1 ? base : `${base} (${n})`;
       const lower = name.toLowerCase();
-      const onDisk = taken.has(`${lower}.${ext}`) || [...taken].some(f => ytdlp.isPartial(f, lower));
+      // 'original' keeps whatever extension the site serves, so any file with this name counts
+      const onDisk = (ext === 'original' ? [...taken].some(f => f.startsWith(`${lower}.`)) : taken.has(`${lower}.${ext}`))
+        || [...taken].some(f => ytdlp.isPartial(f, lower));
       if (!onDisk && !claimed.has(lower)) return name;
     }
   }
@@ -72,7 +79,7 @@ class QueueService extends EventEmitter {
   /**
    * Add an item to the queue
    */
-  add({ url, title, author, thumbnail, duration, format, quality, codec, bitrate, file_type, is_playlist, playlist_title, playlist_count, playlist_index, priority = 0, download_path = '', browser = 'none' }) {
+  add({ url, title, author, thumbnail, duration, format, quality, codec, bitrate, file_type, is_playlist, playlist_title, playlist_count, playlist_index, playlist_item = 0, clip_start = 0, clip_end = 0, subs = '', priority = 0, download_path = '', browser = 'none' }) {
     if (this.room === 0) {
       const err = new Error(`The queue is full (${MAX_QUEUE} downloads). Wait for some to finish, or cancel a few.`);
       err.status = 409;
@@ -101,8 +108,10 @@ class QueueService extends EventEmitter {
       playlist_index: playlist_index || 0,
       download_path,
       browser,
+      playlist_item,
       output_name: this._uniqueName(title || id, download_path, format || 'mp4')
     });
+    if (clip_start || clip_end || subs) db.updateDownload(id, { clip_start, clip_end, subs });
     db.incrementDailyStat('total_downloads');
 
     this.queue.push({ id, priority });
@@ -136,13 +145,18 @@ class QueueService extends EventEmitter {
   /**
    * Start downloading an item
    */
-  _startDownload(id, forceNoCookies = false) {
+  _startDownload(id, forceNoCookies = false, alternative = false) {
     const item = db.getDownload(id);
     if (!item) return;
 
     const browserToUse = forceNoCookies ? 'none' : (item.browser || 'none');
 
-    const emitter = ytdlp.download({
+    const emitter = item.file_type === 'file' ? files.download({
+      id, url: item.url, outputName: item.output_name, ext: item.format, downloadPath: item.download_path
+    }) : item.file_type === 'text' ? ytdlp.downloadText({
+      id, url: item.url, outputName: item.output_name, format: item.format, subs: item.subs,
+      downloadPath: item.download_path, playlistItem: item.playlist_item || 0, browser: browserToUse
+    }) : ytdlp.download({
       id,
       url: item.url,
       outputName: item.output_name,
@@ -151,6 +165,11 @@ class QueueService extends EventEmitter {
       audioBitrate: parseInt(item.bitrate, 10) || null,
       quality: item.quality,
       downloadPath: item.download_path,
+      playlistItem: item.playlist_item || 0,
+      clipStart: item.clip_start || 0,
+      clipEnd: item.clip_end || 0,
+      subs: item.subs || '',
+      alternative,
       browser: browserToUse
     });
 
@@ -220,7 +239,15 @@ class QueueService extends EventEmitter {
       // Reading browser cookies can fail (browser open, keychain refused): try once without them
       if (browserToUse !== 'none') {
         console.warn(`[Queue] Download ${id} with ${browserToUse} cookies failed, retrying without: ${err.message}`);
-        this._startDownload(id, true);
+        this._startDownload(id, true, alternative);
+        return;
+      }
+
+      // Second method: one ready-made file over a plain connection. It gets past most
+      // failures of the fast path (throttled fragments, merge problems, flaky IPv6).
+      if (!alternative && ['video', 'audio'].includes(item.file_type) && !FINAL_ERROR.test(err.message)) {
+        console.warn(`[Queue] Download ${id} failed (${err.message}); trying the alternative method`);
+        this._startDownload(id, true, true);
         return;
       }
 
@@ -292,7 +319,9 @@ class QueueService extends EventEmitter {
     const name = item.output_name;
     let files = [];
     try { files = fs.readdirSync(item.download_path || ytdlp.DOWNLOAD_DIR); } catch { /* no folder yet */ }
-    const finished = files.includes(`${name}.${item.format}`);
+    const finished = item.format === 'original'
+      ? files.some(f => f.startsWith(`${name}.`) && !ytdlp.isPartial(f, name))
+      : files.includes(`${name}.${item.format === 'compat' ? 'mp4' : item.format}`);
     return name && item.status === 'failed' && !finished ? name : this._uniqueName(item.title, item.download_path, item.format);
   }
 

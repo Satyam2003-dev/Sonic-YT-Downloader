@@ -34,11 +34,12 @@ function resolveFolder(req, folder) {
 }
 
 /** Turn untrusted request fields into a queue item */
-function parseItem(body) {
+function parseItem(req, body) {
   const { format = 'mp4', quality = 'best' } = body;
-  const file_type = body.file_type === 'audio' ? 'audio' : 'video';
+  const file_type = ['audio', 'file', 'text'].includes(body.file_type) ? body.file_type : 'video';
+  if (file_type === 'text' && !/^(auto:)?[A-Za-z0-9-]{1,20}$/.test(body.subs || '')) throw badRequest('Choose a subtitle language.');
 
-  const url = validateUrl(body.url);
+  const url = validateUrl(body.url, { allowPrivate: isLocalRequest(req) });
   if (!url.valid) throw badRequest(url.error);
   const fmt = validateFormat(format, file_type);
   if (!fmt.valid) throw badRequest(fmt.error);
@@ -48,7 +49,7 @@ function parseItem(body) {
     url: url.url,
     title: text(body.title, 500),
     author: text(body.author, 200),
-    thumbnail: /^https:\/\//.test(body.thumbnail || '') ? text(body.thumbnail, 1000) : '',
+    thumbnail: /^https?:\/\//.test(body.thumbnail || '') ? text(body.thumbnail, 1000) : '',
     duration: int(body.duration),
     format,
     quality: String(quality),
@@ -59,8 +60,21 @@ function parseItem(body) {
     playlist_title: text(body.playlist_title, 300),
     playlist_count: int(body.playlist_count),
     playlist_index: int(body.playlist_index),
+    playlist_item: int(body.playlist_item),
+    // Cut: keep only the part between two times (seconds); both 0 = the whole thing
+    ...clip(body.clip_start, body.clip_end),
+    // Subtitles: a language code, or "auto:<code>" for automatic captions
+    subs: /^(auto:)?[A-Za-z0-9-]{1,20}$/.test(body.subs || '') ? body.subs : '',
     browser: cleanBrowser(body.browser)
   };
+}
+
+function clip(start, end) {
+  const a = Math.max(0, Number(start) || 0);
+  const b = Math.max(0, Number(end) || 0);
+  if (!a && !b) return { clip_start: 0, clip_end: 0 };
+  if (b && b <= a) throw badRequest('The end of the cut must be after its start.');
+  return { clip_start: a, clip_end: b };
 }
 
 function sendError(res, err) {
@@ -70,7 +84,7 @@ function sendError(res, err) {
 
 async function startDownload(req, res) {
   try {
-    const item = parseItem(req.body);
+    const item = parseItem(req, req.body);
     const id = queue.add({ ...item, download_path: resolveFolder(req, req.body.download_path) });
     res.json({ success: true, id, message: 'Added to download queue.' });
   } catch (err) {
@@ -84,7 +98,7 @@ async function startBatch(req, res) {
     const { items, ...shared } = req.body;
     if (!Array.isArray(items) || items.length === 0) throw badRequest('No videos selected.');
     // Validate everything first, so a bad item doesn't leave half a playlist queued
-    const parsed = items.map((it, i) => parseItem({
+    const parsed = items.map((it, i) => parseItem(req, {
       ...shared, ...it, is_playlist: true, playlist_count: items.length, playlist_index: i + 1
     }));
     if (parsed.length > queue.room) {

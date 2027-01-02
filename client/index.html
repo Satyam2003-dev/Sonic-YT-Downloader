@@ -3,14 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Sonic | YT Downloader</title>
-  <meta name="description" content="Download YouTube videos, music and playlists to your own computer.">
+  <title>Sonic | Video Downloader</title>
+  <meta name="description" content="Download video, audio, images, GIFs, PDFs and files from almost any site to your own computer.">
   <link rel="icon" id="favicon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23ff7b54'/%3E%3Cstop offset='1' stop-color='%23d94a2b'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='8' fill='url(%23g)'/%3E%3Cpath d='M16 7v12m-5.5-5.5L16 19l5.5-5.5M9 24h14' fill='none' stroke='%23fff' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,500,1,0&display=block" rel="stylesheet">
-  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,500,1,0&display=block" rel="stylesheet">
+  <!-- The icon font is served by the app itself (client/fonts/icons.woff2, 9 KB, only the glyphs in use) -->
+  <link rel="preload" href="fonts/icons.woff2" as="font" type="font/woff2" crossorigin>
   <script src="theme.js"></script>
   <link rel="stylesheet" href="styles.css">
 </head>
@@ -19,6 +16,7 @@
     <div class="ambient-orb orb-1"></div>
     <div class="ambient-orb orb-2"></div>
     <div class="ambient-orb orb-3"></div>
+    <div class="floor"><i></i></div>
   </div>
   <div class="app">
 
@@ -34,7 +32,7 @@
         </div>
         <div class="brand-text">
           <div class="brand-title lettering">Sonic</div>
-          <div class="brand-subtitle">YT Downloader</div>
+          <div class="brand-subtitle">Any-site Downloader</div>
         </div>
       </div>
       <nav class="nav" aria-label="Main">
@@ -42,6 +40,7 @@
         <button type="button" class="nav-item active" data-section="downloader"><span class="material-symbols-outlined" aria-hidden="true">download</span><span>Downloader</span></button>
         <button type="button" class="nav-item" data-section="queue"><span class="material-symbols-outlined" aria-hidden="true">list_alt</span><span>Queue</span><span class="queue-badge" hidden>0</span></button>
         <button type="button" class="nav-item" data-section="settings"><span class="material-symbols-outlined" aria-hidden="true">settings</span><span>Settings</span></button>
+        <button type="button" class="nav-item" data-section="about"><span class="material-symbols-outlined" aria-hidden="true">info</span><span>About</span></button>
       </nav>
       <div class="accent-bar" id="sidebarAccentPicker" role="group" aria-label="Theme color"></div>
       <button type="button" class="btn mode-btn" id="modeBtn"></button>
@@ -58,27 +57,38 @@
         </div>
 
         <header class="page-head hero-head">
-          <div class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span><span>4K Video · Playlists · Lossless Audio</span></div>
-          <h1 class="lettering">Downloader</h1>
-          <p>Paste a YouTube link, choose your quality, and save it straight to your computer.</p>
+          <div class="hero-copy">
+            <div class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span><span>Any site · Any file · Original quality</span></div>
+            <h1 class="lettering">Downloader</h1>
+            <p>Paste any link. Video, audio, images, GIFs, PDFs, documents or a whole page: if it can be downloaded, it lands on your computer.</p>
+          </div>
+          <!-- Decorative 3D earth: NASA Blue Marble imagery wrapped on a sphere by Globe in app.js -->
+          <div class="globe" aria-hidden="true"><canvas id="globe" width="360" height="360" data-src="earth.jpg"></canvas></div>
         </header>
 
-        <form class="panel url-form" id="urlForm">
+        <form class="panel url-form tilt" id="urlForm" data-tilt="1.6">
           <div class="field">
             <span class="material-symbols-outlined" aria-hidden="true">link</span>
-            <input type="text" inputmode="url" id="urlInput" placeholder="Paste a video or playlist link..." autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="YouTube link">
+            <input type="text" inputmode="url" id="urlInput" placeholder="Paste any link: video, image, PDF, page..." autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Link to download">
+            <span class="site-chip" id="siteChip" hidden></span>
             <button type="button" class="btn-round danger" id="urlClearBtn" title="Clear" aria-label="Clear" hidden><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
             <button type="button" class="btn-round" id="urlPasteBtn" title="Paste" aria-label="Paste"><span class="material-symbols-outlined" aria-hidden="true">content_paste</span></button>
           </div>
           <button type="submit" class="btn primary" id="analyzeBtn"><span class="material-symbols-outlined" aria-hidden="true">search</span><span>Analyze</span></button>
-        <div class="categories" role="group" aria-label="What to download">
-          <button type="button" class="category-pill" data-type="video" data-hint="Paste a YouTube video link..." aria-pressed="false"><span class="material-symbols-outlined" aria-hidden="true">movie</span><span>HD Video</span></button>
-          <button type="button" class="category-pill" data-type="audio" data-hint="Paste a YouTube video link to save its audio..." aria-pressed="false"><span class="material-symbols-outlined" aria-hidden="true">music_note</span><span>Audio Only</span></button>
-          <button type="button" class="category-pill" data-type="video" data-hint="Paste a YouTube playlist link..." aria-pressed="false"><span class="material-symbols-outlined" aria-hidden="true">playlist_play</span><span>Playlist</span></button>
-          <button type="button" class="category-pill" data-type="audio" data-hint="Paste a YouTube Music album link..." aria-pressed="false"><span class="material-symbols-outlined" aria-hidden="true">album</span><span>Album</span></button>
-          <button type="button" class="category-pill" data-type="video" data-hint="Paste a YouTube Shorts link..." aria-pressed="false"><span class="material-symbols-outlined" aria-hidden="true">bolt</span><span>Shorts</span></button>
-        </div>
         </form>
+
+        <!-- What to do, shown until a link has been analyzed -->
+        <ol class="steps" id="steps">
+          <li class="plank tilt" data-tilt="5"><span class="step-num">1</span><b>Paste a link</b><small>From any site: a video, a post, a playlist, a picture, a PDF or an ordinary web page.</small></li>
+          <li class="plank tilt" data-tilt="5"><span class="step-num">2</span><b>Choose what to keep</b><small>The choices match the link: qualities and the original file for video, a checklist for images and files.</small></li>
+          <li class="plank tilt" data-tilt="5"><span class="step-num">3</span><b>Download</b><small>Everything is saved to your computer. Follow progress in the Queue.</small></li>
+        </ol>
+
+        <!-- Placeholder with the shape of a result, while a link is being looked at -->
+        <div class="panel skeleton" id="skeleton" hidden aria-hidden="true">
+          <div class="sk sk-media"></div>
+          <div class="sk-col"><div class="sk sk-line w60"></div><div class="sk sk-row"></div><div class="sk sk-row"></div><div class="sk sk-row"></div><div class="sk sk-btn"></div></div>
+        </div>
 
         <!-- One video -->
         <div class="panel analysis hidden" id="analysisPanel">
@@ -236,9 +246,22 @@
             <div class="tabs" role="tablist">
               <button type="button" class="tab-btn" role="tab" id="tabVideo" data-tab="video"><span class="material-symbols-outlined" aria-hidden="true">movie</span><span>Video</span></button>
               <button type="button" class="tab-btn" role="tab" id="tabAudio" data-tab="audio"><span class="material-symbols-outlined" aria-hidden="true">music_note</span><span>Audio</span></button>
+              <button type="button" class="tab-btn" role="tab" id="tabText" data-tab="text" hidden><span class="material-symbols-outlined" aria-hidden="true">notes</span><span>Text</span></button>
             </div>
+            <label class="save-as" id="saveAsRow"><span>Save as</span><select id="saveAs" aria-describedby="saveAsHint"></select><small id="saveAsHint"></small></label>
             <div class="format-list" id="videoFormatsScroller" role="radiogroup" aria-label="Video quality"></div>
             <div class="format-list hidden" id="audioFormatsScroller" role="radiogroup" aria-label="Audio format"></div>
+            <div class="format-list hidden" id="textFormatsScroller" role="radiogroup" aria-label="Transcript or subtitles"></div>
+            <div class="tools" id="toolsRow">
+              <label class="tool" for="cutStart"><span class="material-symbols-outlined" aria-hidden="true">content_cut</span><span>Cut</span></label>
+              <div class="cut-inputs">
+                <input type="text" class="text-input" id="cutStart" inputmode="numeric" placeholder="Start 0:00" autocomplete="off" aria-label="Cut start time">
+                <span aria-hidden="true">to</span>
+                <input type="text" class="text-input" id="cutEnd" inputmode="numeric" placeholder="End" autocomplete="off" aria-label="Cut end time">
+              </div>
+              <label class="tool" for="subsSelect" id="subsLabel"><span class="material-symbols-outlined" aria-hidden="true">subtitles</span><span>Subtitles</span></label>
+              <select id="subsSelect"></select>
+            </div>
             <button type="button" class="btn primary" id="downloadBtn"><span class="material-symbols-outlined" aria-hidden="true">download</span><span>Download</span></button>
             <button type="button" class="btn" id="quickPlayBtn"><span class="material-symbols-outlined" aria-hidden="true">smart_display</span><span>Preview Video</span></button>
           </div>
@@ -249,6 +272,7 @@
           <h2 class="media-title" id="playlistTitle"></h2>
           <div class="playlist-bar">
             <label class="check"><input type="checkbox" id="playlistAll" checked><span id="playlistCount"></span></label>
+            <select id="playlistKind" aria-label="Show" hidden></select>
             <select id="playlistType" aria-label="Video or audio"><option value="video">Video</option><option value="audio">Audio</option></select>
             <select id="playlistQuality" aria-label="Quality"></select>
             <button type="button" class="btn primary" id="playlistDownloadBtn"><span class="material-symbols-outlined" aria-hidden="true">download</span><span>Download selected</span></button>
@@ -267,10 +291,10 @@
           </div>
         </header>
         <div class="stats plank">
-          <div class="stat"><div class="stat-top"><span class="stat-icon" aria-hidden="true"><span class="material-symbols-outlined">downloading</span></span><span>Active</span></div><b id="statActive">0</b></div>
-          <div class="stat"><div class="stat-top"><span class="stat-icon" aria-hidden="true"><span class="material-symbols-outlined">schedule</span></span><span>Waiting</span></div><b id="statQueued">0</b></div>
-          <div class="stat"><div class="stat-top"><span class="stat-icon" aria-hidden="true"><span class="material-symbols-outlined">pause_circle</span></span><span>Paused</span></div><b id="statPaused">0</b></div>
-          <div class="stat"><div class="stat-top"><span class="stat-icon" aria-hidden="true"><span class="material-symbols-outlined">check_circle</span></span><span>Completed</span></div><b id="statCompleted">0</b></div>
+          <div class="stat tilt" data-tilt="7"><div class="stat-top"><span class="stat-icon" aria-hidden="true"><span class="material-symbols-outlined">downloading</span></span><span>Active</span></div><b id="statActive">0</b></div>
+          <div class="stat tilt" data-tilt="7"><div class="stat-top"><span class="stat-icon" aria-hidden="true"><span class="material-symbols-outlined">schedule</span></span><span>Waiting</span></div><b id="statQueued">0</b></div>
+          <div class="stat tilt" data-tilt="7"><div class="stat-top"><span class="stat-icon" aria-hidden="true"><span class="material-symbols-outlined">pause_circle</span></span><span>Paused</span></div><b id="statPaused">0</b></div>
+          <div class="stat tilt" data-tilt="7"><div class="stat-top"><span class="stat-icon" aria-hidden="true"><span class="material-symbols-outlined">check_circle</span></span><span>Completed</span></div><b id="statCompleted">0</b></div>
         </div>
         <div class="item-list" id="queueList"></div>
       </section>
@@ -281,7 +305,7 @@
 
         <div class="panel settings">
           <h2 class="settings-head"><span class="settings-icon appearance" aria-hidden="true"><span class="material-symbols-outlined">palette</span></span><span class="lettering">Appearance</span></h2>
-          <div class="setting"><div><b>Theme</b><small>Automatic follows your Mac appearance settings.</small></div><div class="swatches" id="modePicker"></div></div>
+          <div class="setting"><div><b>Theme</b><small>Automatic follows your system appearance.</small></div><div class="swatches" id="modePicker"></div></div>
           <div class="setting"><div><b>Accent color</b><small>Shifts buttons, highlights, progress bars, and ambient glow.</small></div><div class="accent-picker" id="accentPicker" role="group" aria-label="Accent color"></div></div>
         </div>
 
@@ -301,11 +325,15 @@
             <select id="prefType"><option value="video">Video</option><option value="audio">Audio</option></select>
           </div>
           <div class="setting">
+            <label for="prefVideo"><b>Video format</b><small>Selected first for every video and used for playlists. The About page explains each one.</small></label>
+            <select id="prefVideo"><option value="compatible">MP4, plays almost everywhere</option><option value="mkv">MKV, best streams</option><option value="webm">WebM</option><option value="mov">MOV</option><option value="avi">AVI, very old players</option><option value="3gp">3GP, very old phones</option><option value="compat">MP4 for old devices</option><option value="original">Original file</option></select>
+          </div>
+          <div class="setting">
             <label for="prefBitrate"><b>MP3 quality</b><small>Selected first in the audio list.</small></label>
             <select id="prefBitrate"><option value="320">320 kbps</option><option value="256">256 kbps</option><option value="192">192 kbps</option><option value="128">128 kbps</option></select>
           </div>
           <div class="setting">
-            <label for="prefBrowser"><b>YouTube sign-in</b><small>If YouTube asks to confirm you are not a bot, choose the browser where you are signed in. Its cookies are read on the computer running this app and sent only to YouTube.</small></label>
+            <label for="prefBrowser"><b>Signed-in browser</b><small>Some sites only show a video, or its full quality, to a signed-in account. Choose the browser where you are signed in. Its cookies are read on the computer running this app and sent only to the site you download from.</small></label>
             <select id="prefBrowser"><option value="none">Off</option><option value="chrome">Chrome</option><option value="safari">Safari</option><option value="firefox">Firefox</option><option value="edge">Edge</option><option value="brave">Brave</option><option value="opera">Opera</option><option value="vivaldi">Vivaldi</option><option value="chromium">Chromium</option></select>
           </div>
         </div>
@@ -316,6 +344,96 @@
             <div><b>Start fresh</b><small>Stops downloads, clears the queue and settings, and deletes the files in the app’s own downloads folder. Files saved to other folders are kept.</small></div>
             <button type="button" class="btn danger" id="triggerResetBtn"><span class="material-symbols-outlined" aria-hidden="true">delete_forever</span><span>Reset app</span></button>
           </div>
+        </div>
+      </section>
+
+      <!-- About -->
+      <section id="section-about" class="section" aria-label="About">
+        <header class="page-head"><h1 class="lettering">About</h1><p>What Sonic can download, from where, and where the limits are.</p></header>
+
+        <div class="panel about">
+          <h2 class="settings-head"><span class="settings-icon appearance" aria-hidden="true"><span class="material-symbols-outlined">search</span></span><span class="lettering">Is my site supported?</span></h2>
+          <p class="about-lead" id="siteCount">Type a site name to check. Sites without a dedicated extractor still work for images, files and plain pages.</p>
+          <div class="field"><span class="material-symbols-outlined" aria-hidden="true">public</span><input type="text" id="siteSearch" placeholder="Type a site name, for example vimeo" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Site name"></div>
+          <ul class="chips" id="siteMatches" aria-live="polite"></ul>
+        </div>
+
+        <div class="panel about">
+          <h2 class="settings-head"><span class="settings-icon appearance" aria-hidden="true"><span class="material-symbols-outlined">auto_awesome</span></span><span class="lettering">What you can get from each site</span></h2>
+          <div class="site-groups">
+            <div class="site-group"><h3><span class="material-symbols-outlined" aria-hidden="true">smart_display</span>YouTube</h3><p>Paste any YouTube link. Pick the Video, Audio or Text tab after it is analyzed.</p><ul class="chips"><li>Videos as MP4</li><li>Shorts</li><li>Music as MP3</li><li>Playlists and channels</li><li>Subtitles (.srt)</li><li>Transcript (.txt)</li></ul></div>
+            <div class="site-group"><h3><span class="material-symbols-outlined" aria-hidden="true">person</span>Instagram</h3><p>Posts and reels work from their link. Stories and private accounts need the signed-in browser setting. Use Preview to watch before saving.</p><ul class="chips"><li>Reels</li><li>Posts</li><li>Carousels</li><li>Stories</li><li>Preview</li></ul></div>
+            <div class="site-group"><h3><span class="material-symbols-outlined" aria-hidden="true">music_note</span>TikTok</h3><p>Paste a video link for the clip, or use the Audio tab for its sound. TikTok must be reachable from your network.</p><ul class="chips"><li>Video as MP4</li><li>Sound as MP3</li><li>Profiles</li></ul></div>
+            <div class="site-group"><h3><span class="material-symbols-outlined" aria-hidden="true">public</span>Everything else</h3><p>Vimeo, Dailymotion, X, Facebook, Reddit, Twitch and the rest work the same way: paste, choose, download.</p><ul class="chips"><li>Video</li><li>Audio</li><li>Cut</li><li>Subtitles where offered</li></ul></div>
+          </div>
+        </div>
+
+        <div class="panel about">
+          <h2 class="settings-head"><span class="settings-icon downloads" aria-hidden="true"><span class="material-symbols-outlined">public</span></span><span class="lettering">Popular sites</span></h2>
+          <div class="site-groups">
+            <div class="site-group"><h3><span class="material-symbols-outlined" aria-hidden="true">movie</span>Video</h3><p>Single videos, playlists and channels, up to the highest quality the site offers.</p><ul class="chips"><li>YouTube</li><li>Vimeo</li><li>Dailymotion</li><li>Twitch</li><li>Bilibili</li><li>Niconico</li><li>Rumble</li><li>TED</li><li>Internet Archive</li></ul></div>
+            <div class="site-group"><h3><span class="material-symbols-outlined" aria-hidden="true">person</span>Social</h3><p>Posts, reels, stories and clips. Private or followers-only posts need the signed-in browser setting.</p><ul class="chips"><li>Instagram</li><li>TikTok</li><li>X (Twitter)</li><li>Facebook</li><li>Reddit</li><li>Pinterest</li><li>LinkedIn</li><li>Tumblr</li><li>VK</li></ul></div>
+            <div class="site-group"><h3><span class="material-symbols-outlined" aria-hidden="true">music_note</span>Music and audio</h3><p>Tracks, albums, sets and podcast episodes, kept original or converted to MP3, M4A, Opus, FLAC or WAV.</p><ul class="chips"><li>SoundCloud</li><li>Bandcamp</li><li>Mixcloud</li><li>Audiomack</li><li>YouTube Music</li><li>Podcasts</li></ul></div>
+            <div class="site-group"><h3><span class="material-symbols-outlined" aria-hidden="true">smart_display</span>Streaming and shows</h3><p>Only videos that the service does not encrypt. See the limits below.</p><ul class="chips"><li>Bilibili</li><li>Twitch VODs</li><li>TV broadcasters</li><li>News sites</li><li>Course sites</li></ul></div>
+          </div>
+        </div>
+
+        <div class="panel about">
+          <h2 class="settings-head"><span class="settings-icon downloads" aria-hidden="true"><span class="material-symbols-outlined">draft</span></span><span class="lettering">Files from any site</span></h2>
+          <div class="site-groups">
+            <div class="site-group"><h3><span class="material-symbols-outlined" aria-hidden="true">image</span>Images and GIFs</h3><p>A direct link, or every picture on a page in reading order: galleries, comics, articles.</p><ul class="chips"><li>JPG</li><li>PNG</li><li>WebP</li><li>AVIF</li><li>SVG</li><li>GIF</li></ul></div>
+            <div class="site-group"><h3><span class="material-symbols-outlined" aria-hidden="true">picture_as_pdf</span>Documents and books</h3><p>Direct links, or the files a page links to.</p><ul class="chips"><li>PDF</li><li>EPUB</li><li>DOCX</li><li>XLSX</li><li>PPTX</li><li>TXT</li><li>CSV</li></ul></div>
+            <div class="site-group"><h3><span class="material-symbols-outlined" aria-hidden="true">folder_zip</span>Archives and other files</h3><p>Anything a link serves as a file is saved as it is.</p><ul class="chips"><li>ZIP</li><li>7Z</li><li>RAR</li><li>TAR</li><li>DMG</li><li>APK</li><li>Subtitles</li></ul></div>
+            <div class="site-group"><h3><span class="material-symbols-outlined" aria-hidden="true">public</span>Web pages</h3><p>Any page can be kept as an HTML file. Pictures and files on it are listed separately.</p><ul class="chips"><li>HTML</li></ul></div>
+          </div>
+        </div>
+
+        <div class="panel about">
+          <h2 class="settings-head"><span class="settings-icon appearance" aria-hidden="true"><span class="material-symbols-outlined">tune</span></span><span class="lettering">Which format should I pick?</span></h2>
+          <p class="about-lead">“No quality loss” means the picture and sound are copied exactly as the site stores them and only the wrapper changes. “Re-encoded” means the file is converted, which takes longer.</p>
+          <h3 class="guide-title">Video</h3>
+          <ul class="format-guide">
+            <li><b>Original file</b><span class="tag ok">No quality loss</span><small>The site’s own file, untouched. Pick this to archive, or when you want exactly what was uploaded. The file type depends on the site (often MP4 or WebM).</small></li>
+            <li><b>MP4</b><span class="tag ok">No quality loss</span><small>The safe default. Plays on phones, computers, smart TVs, game consoles, and in messaging and editing apps.</small></li>
+            <li><b>MKV</b><span class="tag ok">No quality loss</span><small>Holds any video and audio type, so it always gets the very best streams (4K, HDR). Best for a computer with VLC, or a media server such as Plex or Jellyfin.</small></li>
+            <li><b>WebM</b><span class="tag ok">No quality loss</span><small>An open format for browsers and the web. Smaller files on sites that offer it. Not for old TVs or older iPhones.</small></li>
+            <li><b>MOV</b><span class="tag ok">No quality loss</span><small>The QuickTime wrapper. Pick it for Final Cut Pro, iMovie and other Apple editing apps.</small></li>
+            <li><b>MP4 for old devices</b><span class="tag warn">Re-encoded</span><small>H.264 video with AAC sound, up to 720p unless you choose a resolution. For old phones and tablets, older smart TVs, car screens, and USB sticks in DVD or Blu-ray players. Encoded at a visually lossless setting.</small></li>
+            <li><b>3GP</b><span class="tag warn">Re-encoded</span><small>A small 240-line picture with AAC sound. Only for feature phones and very old handsets that cannot open MP4. Tiny files.</small></li>
+            <li><b>AVI</b><span class="tag warn">Re-encoded</span><small>MPEG-4 video with MP3 sound, the DivX-era format. Only for very old players and TVs that accept nothing newer. Larger files for the same picture.</small></li>
+          </ul>
+          <h3 class="guide-title">Audio</h3>
+          <ul class="format-guide">
+            <li><b>Original audio</b><span class="tag ok">No quality loss</span><small>The sound exactly as the site stores it (usually Opus or AAC). The best quality you can get, because nothing is converted.</small></li>
+            <li><b>MP3</b><span class="tag warn">Re-encoded</span><small>Works on everything ever made: car stereos, old music players, any app. 320 kbps is the highest MP3 quality.</small></li>
+            <li><b>M4A (AAC)</b><span class="tag warn">Re-encoded</span><small>Better sound than MP3 at the same size. The natural choice for iPhone, iPad, Mac and Apple Music libraries.</small></li>
+            <li><b>AAC</b><span class="tag warn">Re-encoded</span><small>Plain AAC sound without the M4A wrapper. For devices and apps that ask for .aac files specifically.</small></li>
+            <li><b>OGG (Vorbis)</b><span class="tag warn">Re-encoded</span><small>An open format used by games, Linux players and some older portable players. Good quality at small sizes.</small></li>
+            <li><b>Opus</b><span class="tag warn">Re-encoded</span><small>The best quality for its size. Great for modern phones and computers; many older devices cannot play it.</small></li>
+            <li><b>FLAC</b><span class="tag warn">Re-encoded</span><small>Lossless container, large files. Useful for editing or archiving. It cannot add quality the source does not have.</small></li>
+            <li><b>WAV</b><span class="tag warn">Re-encoded</span><small>Uncompressed and very large. For audio editors, samplers and DJ software that need plain WAV.</small></li>
+          </ul>
+        </div>
+
+        <div class="panel about">
+          <h2 class="settings-head"><span class="settings-icon downloads" aria-hidden="true"><span class="material-symbols-outlined">content_cut</span></span><span class="lettering">Tools</span></h2>
+          <ul class="limits">
+            <li><span class="material-symbols-outlined" aria-hidden="true">content_cut</span><div><b>Cut</b><small>Type a start and an end time (for example 1:30 to 2:45) before downloading a video or its audio, and only that part is saved. Leave both empty for the whole thing.</small></div></li>
+            <li><span class="material-symbols-outlined" aria-hidden="true">subtitles</span><div><b>Subtitles</b><small>When a video has subtitles or captions, choose a language and they are saved next to the file as .srt, which players and editors read.</small></div></li>
+            <li><span class="material-symbols-outlined" aria-hidden="true">movie</span><div><b>Full HD and above</b><small>Sites store high resolutions as separate picture and sound. Sonic downloads both and joins them, so 1080p, 4K and HDR come with audio.</small></div></li>
+            <li><span class="material-symbols-outlined" aria-hidden="true">sync_alt</span><div><b>A second download method</b><small>If a download fails, Sonic tries once more in a slower, simpler way before reporting an error. You do not need to do anything.</small></div></li>
+          </ul>
+        </div>
+
+        <div class="panel about">
+          <h2 class="settings-head"><span class="settings-icon reset" aria-hidden="true"><span class="material-symbols-outlined">block</span></span><span class="lettering">Limits</span></h2>
+          <ul class="limits">
+            <li><span class="material-symbols-outlined" aria-hidden="true">lock</span><div><b>DRM-protected video cannot be downloaded</b><small>Services that encrypt their streams (most subscription film, series and anime catalogues) are out of reach. Use the service’s own offline mode for those.</small></div></li>
+            <li><span class="material-symbols-outlined" aria-hidden="true">person</span><div><b>Sign-in content needs your own account</b><small>Members-only, age-restricted or subscriber content downloads only when the browser chosen in Settings is signed in to an account that can already watch it.</small></div></li>
+            <li><span class="material-symbols-outlined" aria-hidden="true">public</span><div><b>Pages built by scripts may show fewer files</b><small>Pictures that a page loads only while you scroll are not always found. A direct link to the picture or file always works.</small></div></li>
+            <li><span class="material-symbols-outlined" aria-hidden="true">info</span><div><b>Sites change</b><small>If a site that worked stops working, update yt-dlp. <span id="ytdlpVersion"></span></small></div></li>
+            <li><span class="material-symbols-outlined" aria-hidden="true">public</span><div><b>Earth imagery</b><small>The globe uses the Blue Marble satellite image by NASA Earth Observatory, which is in the public domain.</small></div></li>
+          </ul>
         </div>
       </section>
     </main>
@@ -335,9 +453,10 @@
   </div>
 
   <audio id="vpAudio" hidden></audio>
+  <div class="fx-layer" id="fxLayer" aria-hidden="true"></div>
   <div class="toasts" id="toastContainer" role="status" aria-live="polite"></div>
 
-  <script src="/socket.io/socket.io.js"></script>
-  <script src="app.js"></script>
+  <script src="/socket.io/socket.io.min.js" defer></script>
+  <script src="app.js" defer></script>
 </body>
 </html>

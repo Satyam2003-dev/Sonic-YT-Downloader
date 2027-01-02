@@ -1,4 +1,4 @@
-/* Sonic YT Downloader — client */
+/* Sonic Downloader — client */
 
 'use strict';
 
@@ -12,6 +12,7 @@ const API = {
 
 const AUDIO_OPTIONS = [
   // bps = bytes per second, for the size estimate
+  { ext: 'original', bitrate: '', name: 'Original audio', desc: 'Untouched source, no re-encode', bps: 0 },
   { ext: 'mp3',  bitrate: '320', name: '320 kbps MP3', desc: 'Best MP3 quality',            bps: 40000 },
   { ext: 'mp3',  bitrate: '256', name: '256 kbps MP3', desc: 'High quality',                bps: 32000 },
   { ext: 'mp3',  bitrate: '192', name: '192 kbps MP3', desc: 'Standard quality',            bps: 24000 },
@@ -19,6 +20,8 @@ const AUDIO_OPTIONS = [
   { ext: 'm4a',  bitrate: '256', name: 'M4A (AAC)',    desc: 'Great on Apple devices',      bps: 32000 },
   { ext: 'opus', bitrate: '160', name: 'Opus',         desc: 'Best quality for its size',   bps: 20000 },
   { ext: 'flac', bitrate: '',    name: 'FLAC',         desc: 'Lossless, large file',        bps: 90000 },
+  { ext: 'aac',  bitrate: '256', name: 'AAC',          desc: 'Plain .aac file',             bps: 32000 },
+  { ext: 'ogg',  bitrate: '192', name: 'OGG (Vorbis)', desc: 'Open format, games and Linux', bps: 24000 },
   { ext: 'wav',  bitrate: '',    name: 'WAV',          desc: 'Uncompressed, very large',    bps: 192000 }
 ];
 
@@ -27,7 +30,7 @@ const $ = id => document.getElementById(id);
 const qsa = (sel, root = document) => [...root.querySelectorAll(sel)];
 const icon = name => `<span class="material-symbols-outlined" aria-hidden="true">${name}</span>`;
 
-/** Titles come from YouTube: never put them into innerHTML unescaped */
+/** Titles come from other websites: never put them into innerHTML unescaped */
 function esc(text) {
   return String(text ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
@@ -81,9 +84,38 @@ function debounce(fn, delay) {
   };
 }
 
+// Video containers offered under "Save as"
+const VIDEO_FORMATS = [
+  ['mp4',    'MP4',                 'Plays almost everywhere. No quality loss.'],
+  ['mkv',    'MKV',                 'Always the best streams, any codec. No quality loss.'],
+  ['webm',   'WebM',                'Open web format, where the site offers it. No quality loss.'],
+  ['mov',    'MOV',                 'For Apple editing apps. No quality loss.'],
+  ['compat', 'MP4 for old devices', 'H.264 + AAC, up to 720p. Re-encoded, takes longer.'],
+  ['avi',    'AVI',                 'For very old players only. Re-encoded, takes longer.'],
+  ['3gp',    '3GP',                 'For very old phones. Small picture, re-encoded.']
+];
+const FORMAT_LABEL = { compat: 'MP4 · old devices', original: 'Original' };
+
+/** "1:30", "1:02:03" or "90" → seconds; '' → 0; anything else → NaN */
+function parseTime(text) {
+  const t = String(text).trim();
+  if (!t) return 0;
+  if (!/^\d+(:\d{1,2}){0,2}(\.\d+)?$/.test(t)) return NaN;
+  return t.split(':').reduce((total, part) => total * 60 + parseFloat(part), 0);
+}
+
+function languageName(code) {
+  try { return new Intl.DisplayNames(undefined, { type: 'language' }).of(code.replace(/-orig$/, '')) || code; } catch { return code; }
+}
+
+const KIND_ICON = { image: 'image', gif: 'gif_box', pdf: 'picture_as_pdf', page: 'public', media: 'movie', file: 'draft' };
+const KIND_LABEL = { image: 'Images', gif: 'GIFs', pdf: 'PDFs', page: 'Web page', media: 'Media', file: 'Files' };
+const ARCHIVES = ['zip', '7z', 'rar', 'gz', 'tar', 'tgz', 'bz2', 'xz'];
+
 /** Show the icon of the media type when a thumbnail fails to load */
 function thumb(item) {
-  const fallback = item.file_type === 'audio' ? 'music_note' : 'movie';
+  const fallback = item.kind ? (ARCHIVES.includes(item.ext) ? 'folder_zip' : KIND_ICON[item.kind] || 'draft')
+    : item.file_type === 'file' ? 'draft' : item.file_type === 'text' ? 'notes' : item.file_type === 'audio' ? 'music_note' : 'movie';
   return `<div class="thumb">${icon(fallback)}${item.thumbnail ? `<img src="${esc(item.thumbnail)}" alt="" loading="lazy">` : ''}</div>`;
 }
 document.addEventListener('error', (e) => {
@@ -97,6 +129,9 @@ const Prefs = {
   get browser() { return this.get('cookies_browser', 'none'); },
   get type() { return this.get('default_type', 'video'); },
   get bitrate() { return this.get('audio_bitrate', '320'); },
+  get video() { return this.get('video_default', 'compatible'); },
+  /** The container for converted video ('compatible' is the stored name of plain MP4) */
+  get container() { return ['compatible', 'original'].includes(this.video) ? 'mp4' : this.video; },
   get folder() { return this.get('folder', ''); }
 };
 
@@ -210,6 +245,7 @@ const Nav = {
     window.scrollTo(0, 0);
     if (section !== 'downloader') $('metaVideoEmbed').pause();
     if (section === 'queue') QueueUI.load();
+    if (section === 'about') About.load();
   }
 };
 
@@ -217,12 +253,14 @@ const Nav = {
 const Theme = {
   MODES: [['auto', 'Automatic', 'contrast'], ['dark', 'Dark', 'dark_mode'], ['light', 'Light', 'light_mode']],
   ACCENTS: [
-    ['golden-gate',   'Golden Gate',   '#e85d3f'],
-    ['pacific-blue',  'Pacific Blue',  '#0071e3'],
-    ['sierra-pine',   'Sierra Pine',   '#248a3d'],
-    ['sonoma-violet', 'Sonoma Violet', '#7c3aed'],
-    ['mojave-rose',   'Mojave Rose',   '#e11d48'],
-    ['solar-yellow',  'Solar Yellow',  '#eab308']
+    // The seven colours of the rainbow, in order. (Some keys are older than their names.)
+    ['red',           'Red',    '#ef4444'],
+    ['golden-gate',   'Orange', '#f2672e'],
+    ['solar-yellow',  'Yellow', '#eab308'],
+    ['sierra-pine',   'Green',  '#22a447'],
+    ['pacific-blue',  'Blue',   '#0a84ff'],
+    ['indigo',        'Indigo', '#4f46e5'],
+    ['sonoma-violet', 'Violet', '#9333ea']
   ],
 
   init() {
@@ -293,7 +331,8 @@ const Theme = {
       'pacific-blue':  ['#38a0ff', '#0055b3', '#fff'],
       'sierra-pine':   ['#3ad268', '#1a6e30', '#fff'],
       'sonoma-violet': ['#9f67ff', '#5b21b6', '#fff'],
-      'mojave-rose':   ['#ff5d7d', '#be123c', '#fff'],
+      'red':           ['#f87171', '#b91c1c', '#fff'],
+      'indigo':        ['#818cf8', '#3730a3', '#fff'],
       'solar-yellow':  ['#facc15', '#ca8a04', '#1c1917']
     };
     const [c1, c2, stroke] = map[this.accent] || map['golden-gate'];
@@ -306,7 +345,7 @@ const Theme = {
 const SocketClient = {
   init() {
     if (typeof io === 'undefined') return this._status('disconnected', 'Offline');
-    const socket = io();
+    const socket = io({ transports: ['websocket', 'polling'] }); // skip the slow long-polling handshake
     let wasOffline = false;
 
     socket.on('connect', () => {
@@ -353,11 +392,21 @@ function normalizeUrl(text) {
   return /^[\w.-]+\.\w+\//.test(t) ? `https://${t}` : t;
 }
 
-/** Playlists, albums and channels: links that hold many videos */
-function isListUrl(url) {
+/** A readable name for the site a link points at, shown while typing */
+const SITE_NAMES = {
+  'youtube.com': 'YouTube', 'youtu.be': 'YouTube', 'instagram.com': 'Instagram', 'tiktok.com': 'TikTok',
+  'x.com': 'X', 'twitter.com': 'X', 'facebook.com': 'Facebook', 'fb.watch': 'Facebook', 'bilibili.com': 'Bilibili',
+  'b23.tv': 'Bilibili', 'vimeo.com': 'Vimeo', 'twitch.tv': 'Twitch', 'reddit.com': 'Reddit', 'soundcloud.com': 'SoundCloud',
+  'dailymotion.com': 'Dailymotion', 'crunchyroll.com': 'Crunchyroll', 'pinterest.com': 'Pinterest', 'linkedin.com': 'LinkedIn',
+  'bandcamp.com': 'Bandcamp', 'threads.net': 'Threads', 'threads.com': 'Threads', 'snapchat.com': 'Snapchat', 'rumble.com': 'Rumble',
+  'nicovideo.jp': 'Niconico', 'vk.com': 'VK', 'ted.com': 'TED', 'archive.org': 'Internet Archive'
+};
+function siteName(url) {
   try {
-    return /^\/(playlist|browse\/|@|channel\/|c\/|user\/)/.test(new URL(url).pathname);
-  } catch { return false; }
+    const host = new URL(url).hostname.replace(/^(www|m|mobile|music|vm|vt|old)\./, '');
+    const known = Object.keys(SITE_NAMES).find(d => host === d || host.endsWith(`.${d}`));
+    return known ? SITE_NAMES[known] : host;
+  } catch { return ''; }
 }
 
 const Downloader = {
@@ -371,7 +420,13 @@ const Downloader = {
   init() {
     const input = $('urlInput');
     $('urlForm').addEventListener('submit', (e) => { e.preventDefault(); this.analyze(); });
-    const toggleClear = () => { $('urlClearBtn').hidden = !input.value; };
+    const toggleClear = () => {
+      $('urlClearBtn').hidden = !input.value;
+      const site = siteName(normalizeUrl(input.value));
+      $('siteChip').hidden = !site;
+      $('siteChip').textContent = site;
+    };
+    this._syncInput = toggleClear;
     input.addEventListener('input', toggleClear);
 
     $('urlClearBtn').addEventListener('click', () => {
@@ -393,24 +448,17 @@ const Downloader = {
       }
     });
 
-    // The chips choose what you want to download, then wait for a link
-    qsa('.category-pill').forEach(pill => pill.addEventListener('click', () => {
-      const { type, hint } = pill.dataset;
-      qsa('.category-pill').forEach(p => p.setAttribute('aria-pressed', p === pill));
-      this._wanted = type;
-      input.placeholder = hint;
-      input.focus();
-      if (this.meta) this.setType(type);
-      if (this.playlist) { $('playlistType').value = type; this.fillPlaylistQuality(); }
-    }));
-
     $('tabVideo').addEventListener('click', () => this.setType('video'));
     $('tabAudio').addEventListener('click', () => this.setType('audio'));
+    $('tabText').addEventListener('click', () => this.setType('text'));
+    $('saveAs').innerHTML = VIDEO_FORMATS.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
+    $('saveAs').addEventListener('change', () => this.showSaveAs());
     $('downloadBtn').addEventListener('click', () => this.downloadOne());
     $('quickPlayBtn').addEventListener('click', () => this.preview());
     $('openPlaylistBtn').addEventListener('click', () => this.analyze(true));
 
     $('playlistType').addEventListener('change', () => this.fillPlaylistQuality());
+    $('playlistKind').addEventListener('change', () => this.filterKind());
     $('playlistAll').addEventListener('change', (e) => {
       qsa('#playlistItems input').forEach(c => { c.checked = e.target.checked; });
       this.countSelected();
@@ -425,6 +473,7 @@ const Downloader = {
     VideoPlayer.reset();
     $('analysisPanel').classList.add('hidden');
     $('playlistPanel').classList.add('hidden');
+    $('steps').hidden = false;
   },
 
   async analyze(asPlaylist = false) {
@@ -433,25 +482,32 @@ const Downloader = {
     const url = normalizeUrl(input.value);
     if (!url) {
       input.focus();
-      return Toast.warning('Paste a YouTube link first.');
+      return Toast.warning('Paste a link first.');
     }
     input.value = url;
-    $('urlClearBtn').hidden = false;
+    this._syncInput();
 
-    const isPlaylist = asPlaylist || isListUrl(url);
+    // The server works out by itself whether the link is one video or a list
+    const isPlaylist = asPlaylist;
     const btn = $('analyzeBtn');
     this._busy = true;
     btn.disabled = true;
     btn.innerHTML = '<span class="spinner"></span><span>Looking...</span>';
+    const nothingShown = !this.meta && !this.playlist;
+    if (nothingShown) { $('steps').hidden = true; $('skeleton').hidden = false; }
     try {
       const res = await apiFetch(API.ANALYZE, { method: 'POST', body: { url, isPlaylist, browser: Prefs.browser } });
       if (!res.success) throw new Error(res.error);
       this.clear();
-      if (res.type === 'playlist') this.renderPlaylist(res);
+      $('steps').hidden = true;
+      if (res.type === 'files') this.renderFiles(res);
+      else if (res.type === 'playlist') this.renderPlaylist(res);
       else this.renderVideo(res.data, url);
     } catch (err) {
       Toast.error(err.message);
     } finally {
+      $('skeleton').hidden = true;
+      if (!this.meta && !this.playlist) $('steps').hidden = false;
       this._busy = false;
       btn.disabled = false;
       btn.innerHTML = `${icon('search')}<span>Analyze</span>`;
@@ -460,13 +516,17 @@ const Downloader = {
 
   // — One video —
   renderVideo(meta, url) {
+    meta.url = meta.url || url;
     this.meta = meta;
+    const site = siteName(meta.url) || meta.site;
     $('metaTitle').innerHTML = Ice.words(meta.title);
-    $('metaAuthor').textContent = meta.author || 'Unknown channel';
+    $('metaAuthor').textContent = meta.author || site || 'Unknown';
     $('metaViews').textContent = `${formatViews(meta.viewCount)} views`;
+    $('metaViews').parentElement.hidden = !meta.viewCount;
     $('metaDurStr').textContent = meta.isLive ? 'Live' : formatDuration(meta.duration);
+    $('metaDurStr').parentElement.hidden = !meta.isLive && !meta.duration;
     $('metaDescription').textContent = meta.description || '';
-    $('metaTypeBadge').textContent = meta.isLive ? 'Live' : 'Video';
+    $('metaTypeBadge').textContent = meta.isLive ? 'Live' : (site || 'Video');
     $('metaThumbnail').src = meta.thumbnail || '';
 
     let inList = false;
@@ -474,25 +534,50 @@ const Downloader = {
     $('openPlaylistBtn').hidden = !inList;
 
     this.renderFormats();
-    this.setType(this._wanted || Prefs.type);
+    // Tools: a fresh cut, and the subtitle languages this video has
+    $('cutStart').value = $('cutEnd').value = '';
+    const subs = meta.subtitles || [];
+    $('subsSelect').innerHTML = '<option value="">None</option>' + subs.map(sub => {
+      const code = sub.code.replace(/^auto:/, '');
+      return `<option value="${esc(sub.code)}">${esc(languageName(code))}${sub.auto ? ' (automatic)' : ''}</option>`;
+    }).join('');
+    $('subsSelect').hidden = $('subsLabel').hidden = subs.length === 0;
+    $('tabVideo').disabled = !meta.hasVideo; // a song or podcast: there is no picture to save
+    this.setType(meta.hasVideo ? Prefs.type : 'audio');
     $('analysisPanel').classList.remove('hidden');
     $('analysisPanel').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   },
 
   renderFormats() {
-    const { videoFormats = [], duration } = this.meta;
+    const { videoFormats = [], duration, original = {} } = this.meta;
     const top = videoFormats[0];
+    const source = [original.ext && original.ext.toUpperCase(), original.height && `${original.height}p`, original.vcodec]
+      .filter(Boolean).join(' · ');
     const video = [
-      { formatId: 'best', ext: 'mp4', name: 'Best quality', desc: top ? `Highest available, ${top.label}` : 'Highest available', size: 'Auto' },
+      { formatId: 'best', ext: 'mp4', name: 'Best quality', desc: top ? `Highest available, ${top.label} · MP4` : 'Highest available · MP4', size: 'Auto' },
+      { formatId: 'original', ext: 'original', name: 'Original file', desc: source ? `Untouched source · ${source}` : 'Untouched source, exactly as the site stores it', size: 'Auto' },
       ...videoFormats.map(f => ({
-        ...f, name: f.label, desc: f.ext.toUpperCase(), size: f.filesize ? formatBytes(f.filesize) : '—'
+        ...f, name: f.label, desc: [f.ext.toUpperCase(), f.vcodec].filter(Boolean).join(' · '), size: f.filesize ? formatBytes(f.filesize) : '—'
       }))
     ];
-    this._cards($('videoFormatsScroller'), video, 0, (f) => { this.videoFormat = f; });
+    const wantOriginal = Prefs.video === 'original';
+    $('saveAs').value = Prefs.container;
+    this._cards($('videoFormatsScroller'), video, wantOriginal ? 1 : 0, (f) => { this.videoFormat = f; this.showSaveAs(); });
 
-    const audio = AUDIO_OPTIONS.map(o => ({ ...o, size: duration ? `~${formatBytes(duration * o.bps)}` : o.ext.toUpperCase() }));
+    const audio = AUDIO_OPTIONS.map(o => ({ ...o, size: o.bps && duration ? `~${formatBytes(duration * o.bps)}` : (o.bps ? o.ext.toUpperCase() : 'Auto') }));
     const start = Math.max(0, audio.findIndex(o => o.ext === 'mp3' && o.bitrate === Prefs.bitrate));
     this._cards($('audioFormatsScroller'), audio, start, (f) => { this.audioFormat = f; });
+
+    // Text: the words of the video, per language, as a readable transcript or timed subtitles
+    const text = (this.meta.subtitles || []).flatMap(sub => {
+      const lang = languageName(sub.code.replace(/^auto:/, '')) + (sub.auto ? ' (automatic)' : '');
+      return [
+        { ext: 'txt', code: sub.code, name: `Transcript · ${lang}`, desc: 'Plain text, no timings. For reading, notes and search.', size: 'TXT' },
+        { ext: 'srt', code: sub.code, name: `Subtitles · ${lang}`, desc: 'Timed captions. For players and video editors.', size: 'SRT' }
+      ];
+    });
+    $('tabText').hidden = text.length === 0;
+    if (text.length) this._cards($('textFormatsScroller'), text, 0, (f) => { this.textFormat = f; });
   },
 
   _cards(box, options, selected, onSelect) {
@@ -506,6 +591,7 @@ const Downloader = {
       card.type = 'button';
       card.className = 'format-card';
       card.setAttribute('role', 'radio');
+      card.style.setProperty('--i', Math.min(i, 10));
       card.innerHTML = `<span class="format-name">${esc(o.name)}<small>${esc(o.desc)}</small></span><span class="format-size">${esc(o.size)}</span>`;
       card.addEventListener('click', () => pick(i));
       box.appendChild(card);
@@ -513,11 +599,23 @@ const Downloader = {
     pick(selected);
   },
 
+  /** The original file keeps its own type, so there is nothing to choose then */
+  showSaveAs() {
+    const original = this.videoFormat?.formatId === 'original';
+    $('saveAs').disabled = original;
+    $('saveAsHint').textContent = original
+      ? 'The original file keeps the type the site uses.'
+      : VIDEO_FORMATS.find(([v]) => v === $('saveAs').value)?.[2] || '';
+  },
+
   setType(type) {
     this.type = type;
+    $('saveAsRow').hidden = type !== 'video';
     qsa('.tab-btn').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === type));
     $('videoFormatsScroller').classList.toggle('hidden', type !== 'video');
     $('audioFormatsScroller').classList.toggle('hidden', type !== 'audio');
+    $('textFormatsScroller').classList.toggle('hidden', type !== 'text');
+    $('toolsRow').hidden = type === 'text'; // cutting and extra subtitles make no sense for text
   },
 
   preview() {
@@ -541,6 +639,8 @@ const Downloader = {
       const res = await send(folder);
       if (!res.success) throw new Error(res.error);
       Toast.success(res.count > 1 ? `${res.count} downloads added.` : 'Download added.');
+      // The thing you chose is drawn into the Queue button, then the Queue opens
+      await Fx.genie($('analysisPanel').classList.contains('hidden') ? btn : $('vpShell'), document.querySelector('.nav-item[data-section="queue"]'));
       Nav.navigate('queue');
     } catch (err) {
       Toast.error(err.message);
@@ -554,14 +654,29 @@ const Downloader = {
     if (!this.meta) return;
     const { url, title, author, thumbnail, duration } = this.meta;
     const audio = this.type === 'audio';
+    if (this.type === 'text') {
+      const t = this.textFormat;
+      return this._submit($('downloadBtn'), folder => apiFetch(API.DOWNLOAD, {
+        method: 'POST',
+        body: { url, title, author, thumbnail, duration, format: t.ext, subs: t.code, file_type: 'text', download_path: folder, browser: Prefs.browser }
+      }));
+    }
     const f = audio ? this.audioFormat : this.videoFormat;
+    const start = parseTime($('cutStart').value);
+    const end = parseTime($('cutEnd').value);
+    if (Number.isNaN(start) || Number.isNaN(end)) return Toast.warning('Write cut times like 1:30 or 90.');
+    if (end && end <= start) return Toast.warning('The end of the cut must be after its start.');
+    if (duration && start >= duration) return Toast.warning('The cut starts after the end of the video.');
     this._submit($('downloadBtn'), folder => apiFetch(API.DOWNLOAD, {
       method: 'POST',
       body: {
         url, title, author, thumbnail, duration,
-        format: f.ext,
+        format: audio || f.formatId === 'original' ? f.ext : $('saveAs').value,
         quality: audio ? 'best' : f.formatId,
         bitrate: audio ? f.bitrate : '',
+        clip_start: start,
+        clip_end: end,
+        subs: $('subsSelect').value,
         file_type: this.type,
         download_path: folder,
         browser: Prefs.browser
@@ -569,12 +684,51 @@ const Downloader = {
     }));
   },
 
+  // — Images, documents and other plain files (one, or everything found on a page) —
+  renderFiles({ title, items }) {
+    this.playlist = { title, items, files: true };
+    $('playlistTitle').innerHTML = Ice.words(title);
+    const alone = items.length === 1;
+    const host = (u) => { try { return new URL(u).hostname; } catch { return ''; } };
+    $('playlistItems').innerHTML = items.map((it, i) => `
+      <label class="playlist-row" data-kind="${esc(it.kind)}" style="--i:${Math.min(i, 12)}">
+        <input type="checkbox" ${alone || it.kind !== 'page' ? 'checked' : ''} data-i="${i}">
+        <span class="playlist-num">${i + 1}</span>
+        ${thumb(it)}
+        <span class="playlist-name">${esc(it.title)}<small>${esc(it.kind === 'page' ? 'This page, saved as HTML' : host(it.url))}</small></span>
+        <span class="playlist-dur">${esc([it.ext !== 'file' && it.ext.toUpperCase(), it.size && formatBytes(it.size)].filter(Boolean).join(' · '))}</span>
+      </label>`).join('');
+
+    // A filter by type, when a page holds more than one kind of thing
+    const kinds = [...new Set(items.map(it => it.kind))];
+    $('playlistKind').hidden = kinds.length < 2;
+    $('playlistKind').innerHTML = `<option value="">Everything</option>` +
+      kinds.map(k => `<option value="${k}">${KIND_LABEL[k] || k} (${items.filter(it => it.kind === k).length})</option>`).join('');
+    $('playlistType').hidden = $('playlistQuality').hidden = true;
+    this.countSelected();
+    $('playlistPanel').classList.remove('hidden');
+    $('playlistPanel').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  },
+
+  /** Show one type of file only, and select exactly what is shown */
+  filterKind() {
+    const kind = $('playlistKind').value;
+    qsa('#playlistItems .playlist-row').forEach(row => {
+      const show = !kind || row.dataset.kind === kind;
+      row.hidden = !show;
+      row.querySelector('input').checked = show && (!!kind || row.dataset.kind !== 'page');
+    });
+    this.countSelected();
+  },
+
   // — Playlist —
   renderPlaylist({ title, items }) {
     this.playlist = { title, items };
+    $('playlistKind').hidden = true;
+    $('playlistType').hidden = $('playlistQuality').hidden = false;
     $('playlistTitle').innerHTML = Ice.words(title);
     $('playlistItems').innerHTML = items.map((it, i) => `
-      <label class="playlist-row">
+      <label class="playlist-row" style="--i:${Math.min(i, 12)}">
         <input type="checkbox" checked data-i="${i}">
         <span class="playlist-num">${i + 1}</span>
         ${thumb({ thumbnail: it.thumbnail })}
@@ -582,7 +736,7 @@ const Downloader = {
         <span class="playlist-dur">${it.duration ? formatDuration(it.duration) : ''}</span>
       </label>`).join('');
     $('playlistAll').checked = true;
-    $('playlistType').value = this._wanted || Prefs.type;
+    $('playlistType').value = Prefs.type;
     this.fillPlaylistQuality();
     this.countSelected();
     $('playlistPanel').classList.remove('hidden');
@@ -593,15 +747,16 @@ const Downloader = {
     const audio = $('playlistType').value === 'audio';
     const options = audio
       ? AUDIO_OPTIONS.map((o, i) => [i, o.name])
-      : [['best', 'Best quality'], ['h2160', 'Up to 4K'], ['h1440', 'Up to 1440p'], ['h1080', 'Up to 1080p'], ['h720', 'Up to 720p'], ['h480', 'Up to 480p'], ['h360', 'Up to 360p']];
+      : [['best', 'Best quality'], ['original', 'Original files'], ['h2160', 'Up to 4K'], ['h1440', 'Up to 1440p'], ['h1080', 'Up to 1080p'], ['h720', 'Up to 720p'], ['h480', 'Up to 480p'], ['h360', 'Up to 360p']];
     $('playlistQuality').innerHTML = options.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
+    const wantOriginal = Prefs.video === 'original';
     $('playlistQuality').value = audio
       ? Math.max(0, AUDIO_OPTIONS.findIndex(o => o.ext === 'mp3' && o.bitrate === Prefs.bitrate))
-      : 'h1080';
+      : (wantOriginal ? 'original' : 'h1080');
   },
 
   countSelected() {
-    const boxes = qsa('#playlistItems input');
+    const boxes = qsa('#playlistItems .playlist-row:not([hidden]) input');
     const n = boxes.filter(c => c.checked).length;
     $('playlistCount').textContent = `${n} of ${boxes.length} selected`;
     $('playlistAll').checked = n === boxes.length;
@@ -610,13 +765,23 @@ const Downloader = {
   },
 
   downloadPlaylist() {
-    const { title, items } = this.playlist;
+    const { title, items, files } = this.playlist;
+    if (files) {
+      const picked = qsa('#playlistItems input:checked').map(c => {
+        const it = items[c.dataset.i];
+        return { url: it.url, title: it.title, format: it.ext, thumbnail: it.thumbnail };
+      });
+      return this._submit($('playlistDownloadBtn'), folder => apiFetch(`${API.DOWNLOAD}/batch`, {
+        method: 'POST',
+        body: { items: picked, playlist_title: title, file_type: 'file', download_path: folder }
+      }));
+    }
     const audio = $('playlistType').value === 'audio';
     const quality = $('playlistQuality').value;
-    const opt = audio ? AUDIO_OPTIONS[quality] : { ext: 'mp4', bitrate: '' };
+    const opt = audio ? AUDIO_OPTIONS[quality] : { ext: quality === 'original' ? 'original' : Prefs.container, bitrate: '' };
     const picked = qsa('#playlistItems input:checked').map(c => {
-      const { url, title: name, author, thumbnail, duration } = items[c.dataset.i];
-      return { url, title: name, author, thumbnail, duration };
+      const { url, title: name, author, thumbnail, duration, playlistItem } = items[c.dataset.i];
+      return { url, title: name, author, thumbnail, duration, playlist_item: playlistItem || 0 };
     });
     this._submit($('playlistDownloadBtn'), folder => apiFetch(`${API.DOWNLOAD}/batch`, {
       method: 'POST',
@@ -634,7 +799,7 @@ const Downloader = {
   }
 };
 
-// ─── YouTube-Style Video Player Controller ───────────────────────────────────
+// ─── Preview Player Controller ───────────────────────────────────
 const VideoPlayer = {
   _meta: null,
   _loaded: false,
@@ -747,9 +912,10 @@ const VideoPlayer = {
       targetFormat = this._meta.videoFormats.find(f => f.formatId === formatId);
     }
 
-    // Determine if target format is video-only
-    // Auto also plays video + audio separately: YouTube now blocks the old combined format (18).
-    const isVideoOnly = isAuto || (targetFormat && (!targetFormat.acodec || targetFormat.acodec === 'none'));
+    // Picture and sound arrive as two streams on sites that store them apart; everywhere
+    // else one stream carries both.
+    const silent = isAuto ? this._meta.separateAudio : (targetFormat && (!targetFormat.acodec || targetFormat.acodec === 'none'));
+    const isVideoOnly = !!(silent && this._meta.separateAudio);
 
     // Show loading spinner
     if (spinner) spinner.classList.add('active');
@@ -763,37 +929,19 @@ const VideoPlayer = {
     if (audio) { audio.pause(); audio.removeAttribute('src'); }
 
     try {
-      const browser = Prefs.browser;
-      const urlQuery = `/api/music/video-stream?id=${this._meta.id}&browser=${browser}` + (isAuto ? '' : `&format=${formatId}`);
-      const res = await apiFetch(urlQuery);
-      if (!res.success || !res.url) throw new Error(res.error || 'Stream not available');
+      const pipe = (params) => '/api/music/pipe?' + new URLSearchParams({ url: this._meta.url, browser: Prefs.browser, ...params });
 
       // Setup audio element reference
       this._audioEl = audio;
-
-      if (isVideoOnly) {
-        this._isDualStream = true;
-        // Fetch audio stream URL if not cached
-        if (!this._audioUrl) {
-          const browser = Prefs.browser;
-          const aRes = await apiFetch(`/api/music/stream?id=${this._meta.id}&browser=${browser}`);
-          if (aRes.success && aRes.url) {
-            this._audioUrl = aRes.url;
-          }
-        }
-
-        if (this._audioUrl && audio) {
-          audio.src = this._audioUrl;
-          audio.volume = video.volume;
-          audio.muted = video.muted;
-          audio.playbackRate = video.playbackRate;
-        } else {
-          console.warn('[VideoPlayer] Could not fetch audio stream for dual play');
-          this._isDualStream = false;
-        }
-      } else {
-        this._isDualStream = false;
+      this._isDualStream = isVideoOnly && !!audio;
+      if (this._isDualStream) {
+        this._audioUrl = this._audioUrl || pipe({ kind: 'audio' });
+        audio.src = this._audioUrl;
+        audio.volume = video.volume;
+        audio.muted = video.muted;
+        audio.playbackRate = video.playbackRate;
       }
+      const res = { url: isAuto ? pipe({ kind: isVideoOnly ? 'video' : 'combined' }) : pipe({ kind: 'video', format: formatId }) };
 
       // Load video source
       video.src = res.url;
@@ -1348,13 +1496,14 @@ const QueueUI = {
   },
 
   async load() {
+    if (document.hidden) return; // the socket 'connect' refresh catches up when the tab returns
     const res = await apiFetch(API.QUEUE);
     if (res.success) this.render(res.data);
   },
 
   async loadStats() {
     const res = await apiFetch(API.STATS);
-    if (res.success) $('statCompleted').textContent = res.data.completedDownloads;
+    if (res.success) Motion.count($('statCompleted'), res.data.completedDownloads);
   },
 
   render(data) {
@@ -1365,9 +1514,9 @@ const QueueUI = {
     if (Nav.currentSection !== 'queue') return;
 
     this.loadStats();
-    $('statActive').textContent = active;
-    $('statQueued').textContent = queued;
-    $('statPaused').textContent = paused;
+    Motion.count($('statActive'), active);
+    Motion.count($('statQueued'), queued);
+    Motion.count($('statPaused'), paused);
     $('pauseAllBtn').disabled = active + queued === 0;
     $('resumeAllBtn').disabled = paused === 0;
 
@@ -1388,13 +1537,13 @@ const QueueUI = {
     const btn = (action, ic, label, cls = '') =>
       `<button class="btn-round ${cls}" data-action="${action}" title="${label}" aria-label="${label}">${icon(ic)}</button>`;
     return `
-      <article class="item-card" data-id="${esc(item.id)}">
+      <article class="item-card tilt" data-tilt="2.5" data-id="${esc(item.id)}">
         ${thumb(item)}
         <div class="item-main">
           <div class="item-title" title="${esc(item.title)}">${esc(item.title)}</div>
           <div class="item-meta">
             <span class="pill ${item.status}" data-f="status">${STATUS[item.status]?.label || esc(item.status)}</span>
-            <span>${esc(item.format).toUpperCase()}</span>
+            <span>${esc(FORMAT_LABEL[item.format] || String(item.format).toUpperCase())}</span>
             <span data-f="info">${esc(describe(item))}</span>
           </div>
           <div class="progress"><div class="progress-fill" data-f="fill" style="width:${pct}%"></div></div>
@@ -1447,7 +1596,7 @@ const QueueUI = {
 // ─── Settings ───────────────────────────────────────────────────────────────
 const Settings = {
   init() {
-    [['prefType', 'default_type', Prefs.type], ['prefBitrate', 'audio_bitrate', Prefs.bitrate], ['prefBrowser', 'cookies_browser', Prefs.browser]]
+    [['prefType', 'default_type', Prefs.type], ['prefVideo', 'video_default', Prefs.video], ['prefBitrate', 'audio_bitrate', Prefs.bitrate], ['prefBrowser', 'cookies_browser', Prefs.browser]]
       .forEach(([id, key, value]) => {
         $(id).value = value;
         $(id).addEventListener('change', (e) => { Prefs.set(key, e.target.value); Toast.success('Saved.'); });
@@ -1512,8 +1661,446 @@ function checkUrlParams() {
   Downloader.analyze();
 }
 
+// ─── Depth: pointer-driven 3D tilt ──────────────────────────────────────────
+// One delegated listener and one animation frame per pointer move: surfaces marked
+// .tilt lean toward the cursor, and the hero scene and backdrop drift with it.
+const Depth = {
+  init() {
+    const fine = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!fine || calm) return;
+    // Only these two read the page-wide pointer position, so only they are restyled
+    const scenes = qsa('.ambient-bg');
+    let current = null;
+    let lampX = '';
+    let lampY = '';
+    let button = null;
+    let frame = 0;
+    let last = null;
+
+    const apply = () => {
+      frame = 0;
+      const e = last;
+      // Whole-page parallax, -1..1 from the centre of the window
+      const px = ((e.clientX / innerWidth) * 2 - 1).toFixed(2);
+      const py = ((e.clientY / innerHeight) * 2 - 1).toFixed(2);
+      // The cursor is the lamp: every shadow on the page falls away from it. Updated in
+      // coarse steps, so the whole page is restyled only a few times per sweep.
+      const lx = (Math.round(px * 8) / 8).toFixed(3);
+      const ly = (Math.round(py * 8) / 8).toFixed(3);
+      if (lx !== lampX || ly !== lampY) {
+        lampX = lx; lampY = ly;
+        document.documentElement.style.setProperty('--sx', lx);
+        document.documentElement.style.setProperty('--sy', ly);
+      }
+      scenes.forEach(el => { el.style.setProperty('--px', px); el.style.setProperty('--py', py); });
+
+      // Buttons lean toward the cursor too, more sharply than panels
+      const btn = e.target.closest?.('button:not(:disabled)') || null;
+      if (button && button !== btn) this.releaseButton(button);
+      button = btn;
+      if (btn) {
+        const b = btn.getBoundingClientRect();
+        const bx = (e.clientX - b.left) / b.width - 0.5;
+        const by = (e.clientY - b.top) / b.height - 0.5;
+        // small round buttons can turn further than wide ones without looking warped
+        const reach = b.width > 160 ? 9 : 16;
+        btn.style.setProperty('--by', `${(bx * 2 * reach).toFixed(1)}deg`);
+        btn.style.setProperty('--bx', `${(-by * 2 * reach).toFixed(1)}deg`);
+      }
+
+      const el = e.target.closest?.('.tilt') || null;
+      if (current && current !== el) this.release(current);
+      current = el;
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      const x = (e.clientX - r.left) / r.width;
+      const y = (e.clientY - r.top) / r.height;
+      const max = parseFloat(el.dataset.tilt) || 4;
+      el.style.setProperty('--ry', `${((x - 0.5) * 2 * max).toFixed(2)}deg`);
+      el.style.setProperty('--rx', `${((0.5 - y) * 2 * max).toFixed(2)}deg`);
+      el.style.setProperty('--mx', `${(x * 100).toFixed(1)}%`);
+      el.style.setProperty('--my', `${(y * 100).toFixed(1)}%`);
+      el.classList.add('tilting');
+    };
+
+    document.addEventListener('pointermove', (e) => {
+      last = e;
+      if (!frame) frame = requestAnimationFrame(apply);
+    }, { passive: true });
+    document.addEventListener('pointerleave', () => {
+      if (current) this.release(current);
+      if (button) this.releaseButton(button);
+      current = button = null;
+    });
+  },
+
+  releaseButton(el) {
+    ['--bx', '--by'].forEach(p => el.style.removeProperty(p));
+  },
+
+  /** Every click gets a press-and-spring-back, on touch screens as well */
+  clicks() {
+    if (Fx.calm) return;
+    document.addEventListener('click', (e) => {
+      const btn = e.target.closest?.('button');
+      if (!btn || btn.disabled) return;
+      btn.classList.remove('clicked');
+      void btn.offsetWidth; // restart the animation on a fast second click
+      btn.classList.add('clicked');
+    });
+    document.addEventListener('animationend', (e) => {
+      if (e.animationName === 'click-pop') e.target.classList.remove('clicked');
+    });
+  },
+
+  release(el) {
+    el.classList.remove('tilting');
+    ['--rx', '--ry'].forEach(p => el.style.removeProperty(p));
+  }
+};
+
+// ─── Effects: genie ─────────────────────────────────────────────────────────
+// A short one-shot animation on a layer above the page. Skipped when the system asks for
+// reduced motion; it never blocks a click.
+const Fx = {
+  calm: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+
+  /** Squeeze a copy of `from` into a funnel and pour it into `to`, like a window minimizing */
+  genie(from, to) {
+    if (this.calm || !from || !to || !from.animate) return Promise.resolve();
+    const a = from.getBoundingClientRect();
+    const b = to.getBoundingClientRect();
+    if (!a.width || !b.width) return Promise.resolve();
+    const ghost = document.createElement('div');
+    ghost.className = 'genie-ghost';
+    const poster = from.querySelector?.('img')?.currentSrc;
+    if (poster) ghost.style.backgroundImage = `url("${poster.replace(/"/g, '%22')}")`;
+    Object.assign(ghost.style, { left: `${a.left}px`, top: `${a.top}px`, width: `${a.width}px`, height: `${a.height}px` });
+    $('fxLayer').appendChild(ghost);
+
+    const dx = b.left + b.width / 2 - (a.left + a.width / 2);
+    const dy = b.top + b.height / 2 - (a.top + a.height / 2);
+    // The narrow end of the funnel points at the target: left or right edge, whichever is nearer
+    const toLeft = dx < 0;
+    const wide = 'polygon(0 0, 100% 0, 100% 100%, 0 100%)';
+    const funnel = toLeft ? 'polygon(0 38%, 100% 0, 100% 100%, 0 62%)' : 'polygon(0 0, 100% 38%, 100% 62%, 0 100%)';
+    const thread = toLeft ? 'polygon(0 47%, 100% 40%, 100% 60%, 0 53%)' : 'polygon(0 40%, 100% 47%, 100% 53%, 0 60%)';
+    const done = ghost.animate([
+      { transform: 'translate(0, 0) scale(1)', clipPath: wide, opacity: 0.95 },
+      { transform: `translate(${dx * 0.18}px, ${dy * 0.18}px) scale(0.92, 0.86)`, clipPath: funnel, opacity: 0.95, offset: 0.35 },
+      { transform: `translate(${dx}px, ${dy}px) scale(0.06, 0.05)`, clipPath: thread, opacity: 0.4 }
+    ], { duration: 560, easing: 'cubic-bezier(0.55, 0, 0.75, 0.25)', fill: 'forwards' }).finished;
+    return done.catch(() => {}).then(() => {
+      ghost.remove();
+      to.classList.remove('genie-hit');
+      void to.offsetWidth;
+      to.classList.add('genie-hit');
+    });
+  }
+};
+
+// ─── Motion: counting numbers ───────────────────────────────────────────────
+const Motion = {
+  /** Numbers roll to their new value instead of jumping */
+  count(el, to) {
+    to = Number(to) || 0;
+    const from = Number(el.dataset.n ?? el.textContent) || 0;
+    el.dataset.n = to;
+    if (Fx.calm || from === to || document.hidden) { el.textContent = to; return; }
+    const start = performance.now();
+    const step = (now) => {
+      const t = Math.min(1, (now - start) / 520);
+      el.textContent = Math.round(from + (to - from) * (1 - Math.pow(1 - t, 3)));
+      if (t < 1 && Number(el.dataset.n) === to) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+    el.classList.remove('bump');
+    void el.offsetWidth;
+    el.classList.add('bump');
+  }
+};
+
+// ─── About: which sites are supported ───────────────────────────────────────
+const About = {
+  _loaded: false,
+
+  init() {
+    $('siteSearch').addEventListener('input', debounce(() => this.search(), 220));
+  },
+
+  async load() {
+    if (this._loaded) return;
+    const res = await apiFetch(`${API.SYSTEM}/sites`);
+    if (!res.success) return;
+    this._loaded = true;
+    $('siteCount').textContent = `${res.count.toLocaleString()} sites have a dedicated extractor. Type a name to check yours. Sites that are not listed still work for images, files and plain pages.`;
+    $('ytdlpVersion').textContent = `Installed version: ${res.version}.`;
+  },
+
+  async search() {
+    const q = $('siteSearch').value.trim();
+    const box = $('siteMatches');
+    if (q.length < 2) { box.innerHTML = ''; return; }
+    const res = await apiFetch(`${API.SYSTEM}/sites?q=${encodeURIComponent(q)}`);
+    if (q !== $('siteSearch').value.trim()) return; // a newer search is already running
+    if (!res.success) { box.innerHTML = `<li class="miss">${esc(res.error)}</li>`; return; }
+    box.innerHTML = res.matches.length
+      ? res.matches.map(m => `<li class="${m.broken ? 'miss' : 'hit'}">${esc(m.name)}${m.broken ? ' (currently broken)' : ''}</li>`).join('')
+      : '<li class="miss">No dedicated extractor. Paste the link anyway: images, files and the page itself can still be saved.</li>';
+  }
+};
+
+// ─── 3D earth ───────────────────────────────────────────────────────────────
+// A real globe: NASA's Blue Marble satellite image wrapped onto a sphere, pixel by pixel,
+// with sunlight, a night side and an atmosphere. No 3D library: each pixel of the disc knows
+// which point of the map it shows, and spinning only shifts that lookup sideways.
+const Globe = {
+  init() {
+    const canvas = $('globe');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    const S = 360;             // drawing size in pixels (the canvas is scaled by CSS)
+    const R = 142;             // radius of the planet (room is left around it for the orbits)
+    const C = S / 2;
+    const TW = 1024, TH = 512; // texture size; the width is a power of two for cheap wrapping
+    const TILT = 0.41;         // the axis leans 23.5°, like the real one
+    canvas.width = canvas.height = S;
+
+    // For every pixel on the disc: its map row, its map column at spin 0, and how lit it is
+    // (typed arrays sized for the whole square; only the first `count` entries are used)
+    const index = new Uint32Array(S * S);
+    const rowOf = new Uint32Array(S * S);
+    const colOf = new Uint16Array(S * S);
+    const light = new Uint16Array(S * S);
+    let count = 0;
+    const ct = Math.cos(TILT), st = Math.sin(TILT);
+    const sun = [-0.55, 0.45, 0.7]; // upper left, a little toward the viewer
+    const sunLen = Math.hypot(...sun);
+    for (let py = 0; py < S; py++) {
+      for (let px = 0; px < S; px++) {
+        const x = (px - C) / R, y = (C - py) / R;
+        const d = x * x + y * y;
+        if (d > 1) continue;
+        const z = Math.sqrt(1 - d);
+        // undo the tilt to find the point in the planet's own frame
+        const wy = y * ct + z * st;
+        const wz = -y * st + z * ct;
+        const lat = Math.asin(Math.max(-1, Math.min(1, wy)));
+        const lon = Math.atan2(x, wz);
+        index[count] = (py * S + px) * 4;
+        rowOf[count] = Math.min(TH - 1, Math.floor((0.5 - lat / Math.PI) * TH)) * TW;
+        colOf[count] = Math.floor((lon / (2 * Math.PI) + 0.5) * TW);
+        // daylight with a soft terminator; the night side keeps a little glow so it is not a hole
+        const day = (x * sun[0] + y * sun[1] + z * sun[2]) / sunLen;
+        const edge = Math.min(1, (1 - Math.sqrt(d)) * 14); // smooth the rim
+        light[count++] = Math.round((0.16 + 0.98 * Math.max(0, Math.min(1, day * 1.5 + 0.25))) * 256) * edge;
+      }
+    }
+    const frameData = ctx.createImageData(S, S);
+    const out = frameData.data;
+    let tex = null;
+
+    // Arcs between random places on land: downloads on their way
+    const LAND = [[-125, -70, 30, 50], [-80, -40, -25, 5], [-5, 40, 40, 60], [-10, 40, -25, 30], [60, 120, 22, 55], [72, 88, 10, 28], [115, 150, -35, -18]];
+    const place = () => {
+      const [w, e, s0, n] = LAND[(Math.random() * LAND.length) | 0];
+      const lon = (w + Math.random() * (e - w)) / 57.29578;
+      const lat = (s0 + Math.random() * (n - s0)) / 57.29578;
+      return [Math.sin(lon) * Math.cos(lat), Math.sin(lat), Math.cos(lon) * Math.cos(lat)];
+    };
+    const newArc = () => ({ a: place(), b: place(), t: 0, speed: 0.005 + Math.random() * 0.004 });
+    const arcs = Array.from({ length: 4 }, (_, i) => ({ ...newArc(), t: i / 4 }));
+
+    // Satellites: each on its own tilted orbit, passing in front of and behind the planet
+    const sats = [
+      { a: 0.4, speed: 0.0028, incl: 0.9, node: 0.5, r: 1.15 },
+      { a: 3.3, speed: -0.002, incl: -0.45, node: 2.1, r: 1.12 },
+      { a: 5.1, speed: 0.0015, incl: 1.45, node: -0.8, r: 1.17 }
+    ];
+    const satAt = (sat, a) => {
+      // a point on a circle, tipped by the orbit's inclination, turned to where it crosses the equator
+      const x0 = Math.cos(a), y0 = Math.sin(a) * Math.sin(sat.incl), z0 = Math.sin(a) * Math.cos(sat.incl);
+      const cn = Math.cos(sat.node), sn = Math.sin(sat.node);
+      const x = x0 * cn + z0 * sn, z = -x0 * sn + z0 * cn;
+      return [x * sat.r, (y0 * ct - z * st) * sat.r, (y0 * st + z * ct) * sat.r];
+    };
+    /** A small spacecraft: a foil-wrapped body, a dish, and two blue solar wings */
+    const drawSat = (x, y, angle, scale, alpha) => {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+      ctx.scale(scale, scale);
+      ctx.globalAlpha = alpha;
+      for (const side of [-1, 1]) {
+        ctx.fillStyle = '#c9ccd4'; // the boom holding a wing
+        ctx.fillRect(side * 4, -0.6, side * 3, 1.2);
+        ctx.fillStyle = '#1f4fa8';
+        ctx.fillRect(side > 0 ? 7 : -18, -4, 11, 8);
+        ctx.strokeStyle = 'rgba(160, 200, 255, 0.75)'; // cell lines
+        ctx.lineWidth = 0.5;
+        for (let i = 1; i < 4; i++) {
+          const cx = (side > 0 ? 7 : -18) + i * 2.75;
+          ctx.beginPath(); ctx.moveTo(cx, -4); ctx.lineTo(cx, 4); ctx.stroke();
+        }
+        ctx.beginPath(); ctx.moveTo(side > 0 ? 7 : -18, 0); ctx.lineTo(side > 0 ? 18 : -7, 0); ctx.stroke();
+      }
+      ctx.fillStyle = '#e8c56a'; // gold foil
+      ctx.fillRect(-4, -5, 8, 10);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+      ctx.fillRect(-4, -5, 3, 10);
+      ctx.fillStyle = '#f2f3f6'; // dish, pointing at the ground
+      ctx.beginPath(); ctx.arc(0, 7.5, 3.4, Math.PI, 0); ctx.fill();
+      ctx.strokeStyle = '#f2f3f6';
+      ctx.lineWidth = 0.8;
+      ctx.beginPath(); ctx.moveTo(0, -5); ctx.lineTo(0, -9); ctx.stroke(); // antenna
+      ctx.restore();
+    };
+
+    let spin = 1.2;
+    let accent = '#ff7354';
+    const project = ([x, y, z]) => {
+      const cs = Math.cos(spin), sn = Math.sin(spin);
+      const x1 = x * cs + z * sn;
+      const z1 = -x * sn + z * cs;
+      return [C + x1 * R, C - (y * ct - z1 * st) * R, y * st + z1 * ct];
+    };
+
+    const draw = () => {
+      if (tex) {
+        const shift = (TW - (Math.round((spin / (2 * Math.PI)) * TW) % TW)) % TW;
+        for (let i = 0; i < count; i++) {
+          const t = (rowOf[i] + ((colOf[i] + shift) & (TW - 1))) * 4;
+          const o = index[i];
+          const l = light[i];
+          out[o] = (tex[t] * l) >> 8;
+          out[o + 1] = (tex[t + 1] * l) >> 8;
+          out[o + 2] = (tex[t + 2] * l) >> 8;
+          out[o + 3] = l > 40 ? 255 : l * 6;
+        }
+        ctx.putImageData(frameData, 0, 0);
+      } else {
+        ctx.clearRect(0, 0, S, S);
+        ctx.fillStyle = '#0b1a33';
+        ctx.beginPath();
+        ctx.arc(C, C, R, 0, 6.2832);
+        ctx.fill();
+      }
+
+      // Atmosphere: a thin blue rim, brighter toward the sun
+      ctx.globalCompositeOperation = 'lighter';
+      let g = ctx.createRadialGradient(C, C, R * 0.86, C, C, R * 1.12);
+      g.addColorStop(0, 'rgba(90, 160, 255, 0)');
+      g.addColorStop(0.72, 'rgba(90, 160, 255, 0.34)');
+      g.addColorStop(1, 'rgba(90, 160, 255, 0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, S, S);
+      g = ctx.createRadialGradient(C - R * 0.5, C - R * 0.45, 0, C - R * 0.5, C - R * 0.45, R * 0.9);
+      g.addColorStop(0, 'rgba(255, 255, 255, 0.16)');
+      g.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(C, C, R, 0, 6.2832);
+      ctx.fill();
+      ctx.globalCompositeOperation = 'source-over';
+
+      // Satellites (hidden while the planet is between them and the viewer)
+      for (const sat of sats) {
+        const [x, y, z] = satAt(sat, sat.a);
+        if (z < 0 && Math.hypot(x, y) < 1.02) continue;
+        const [nx, ny] = satAt(sat, sat.a + Math.sign(sat.speed) * 0.05);
+        const near = 1 + z * 0.22; // larger on the near side of its orbit
+        drawSat(C + x * R, C - y * R, Math.atan2(-(ny - y), nx - x), 0.72 * near, z < 0 ? 0.55 : 1);
+        // a blinking position light
+        if (Math.sin(sat.a * 30) > 0.6) {
+          ctx.fillStyle = '#ff5a4d';
+          ctx.beginPath(); ctx.arc(C + x * R, C - y * R, 1.4 * near, 0, 6.2832); ctx.fill();
+        }
+      }
+
+      // Arcs, with a bright head
+      ctx.lineWidth = 2;
+      ctx.lineCap = 'round';
+      for (const arc of arcs) {
+        const head = Math.min(1, arc.t);
+        const tail = Math.max(0, arc.t - 0.4);
+        let prev = null;
+        for (let k = 0; k <= 16; k++) {
+          const u = tail + ((head - tail) * k) / 16;
+          const v = [0, 1, 2].map(i => arc.a[i] + (arc.b[i] - arc.a[i]) * u);
+          const len = Math.hypot(v[0], v[1], v[2]) || 1;
+          const lift = 1.02 + Math.sin(Math.PI * u) * 0.26;
+          const pt = project(v.map(c => (c / len) * lift));
+          if (prev && pt[2] > 0 && prev[2] > 0) {
+            ctx.globalAlpha = (k / 16) * 0.95;
+            ctx.strokeStyle = k > 13 ? '#fff' : accent;
+            ctx.beginPath();
+            ctx.moveTo(prev[0], prev[1]);
+            ctx.lineTo(pt[0], pt[1]);
+            ctx.stroke();
+          }
+          prev = pt;
+        }
+      }
+      ctx.globalAlpha = 1;
+    };
+
+    let running = false;
+    let visible = false;
+    let frame = 0;
+    let pull = 0;
+    const tick = () => {
+      spin += 0.0035 + pull * 0.004;
+      for (const arc of arcs) {
+        arc.t += arc.speed;
+        if (arc.t > 1.3) Object.assign(arc, newArc());
+      }
+      for (const sat of sats) sat.a += sat.speed;
+      draw();
+      frame = requestAnimationFrame(tick);
+    };
+    const setRunning = () => {
+      const on = visible && !Fx.calm && !document.hidden;
+      if (on === running) return;
+      running = on;
+      if (on) frame = requestAnimationFrame(tick);
+      else cancelAnimationFrame(frame);
+    };
+    const readTheme = () => {
+      const c = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
+      if (/^#[0-9a-f]{6}$/i.test(c)) accent = c;
+    };
+
+    readTheme();
+    draw();
+    const img = new Image();
+    img.onload = () => {
+      const off = document.createElement('canvas');
+      off.width = TW;
+      off.height = TH;
+      const octx = off.getContext('2d', { willReadFrequently: true });
+      octx.drawImage(img, 0, 0, TW, TH);
+      tex = octx.getImageData(0, 0, TW, TH).data;
+      draw();
+    };
+    img.decoding = 'async';
+    img.fetchPriority = 'low'; // decoration: it must not compete with the stylesheet and script
+    img.src = canvas.dataset.src || 'earth.jpg';
+
+    document.addEventListener('modechange', () => requestAnimationFrame(() => { readTheme(); if (!running) draw(); }));
+    new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; setRunning(); }).observe(canvas);
+    document.addEventListener('visibilitychange', setRunning);
+    document.addEventListener('pointermove', (e) => { pull = (e.clientX / innerWidth) * 2 - 1; }, { passive: true });
+  }
+};
+
 document.addEventListener('DOMContentLoaded', () => {
   qsa('.lettering').forEach(el => Ice.letters(el));
+  About.init();
+  // The earth is decoration: it is set up once the page is usable
+  (window.requestIdleCallback || ((fn) => setTimeout(fn, 60)))(() => Globe.init(), { timeout: 800 });
+  Depth.init();
+  Depth.clicks();
   Theme.init();
   Nav.init();
   Downloader.init();
