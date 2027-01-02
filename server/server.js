@@ -9,6 +9,7 @@ const helmet  = require('helmet');
 const cors    = require('cors');
 const compression = require('compression');
 const path    = require('path');
+const fs      = require('fs');
 
 const { generalLimiter } = require('./middlewares/rateLimiter');
 const { errorHandler, notFound } = require('./middlewares/errorHandler');
@@ -47,9 +48,9 @@ app.use(helmet({
     directives: {
       defaultSrc:  ["'self'"],
       scriptSrc:   ["'self'"],
-      styleSrc:    ["'self'", "'unsafe-inline'", 'fonts.googleapis.com'],
-      fontSrc:     ["'self'", 'data:', 'fonts.gstatic.com'],
-      imgSrc:      ["'self'", 'data:', 'https:', 'blob:', 'i.ytimg.com', 'github.com'],
+      styleSrc:    ["'self'", "'unsafe-inline'"],
+      fontSrc:     ["'self'", 'data:'],
+      imgSrc:      ["'self'", 'data:', 'https:', 'http:', 'blob:'],
       connectSrc:  ["'self'", 'ws:', 'wss:', 'https:'],
       mediaSrc:    ["'self'", 'blob:', 'https:', 'http:'],
       workerSrc:   ["'self'", 'blob:'],
@@ -72,14 +73,46 @@ app.use('/api/', generalLimiter);
 
 // ─── Static Files (Client) ───────────────────────────────────────────────────
 app.use('/bin', notFound); // yt-dlp / ffmpeg live in client/bin but are not web content
-app.use(express.static(path.join(__dirname, '../client'), {
-  maxAge: '1d',
+const CLIENT_DIR = path.join(__dirname, '../client');
+const VERSIONED = ['styles.css', 'app.js', 'theme.js', 'earth.jpg'];
+let page = { key: '', html: '' };
+
+/**
+ * The page, with a version stamp on each asset address (styles.css?v=...). A stamped file
+ * never changes, so the browser keeps it for a year and a repeat visit downloads nothing
+ * but this small page. Edit a file and its stamp (and so its address) changes.
+ */
+function renderPage() {
+  const stamps = VERSIONED.map((f) => {
+    const st = fs.statSync(path.join(CLIENT_DIR, f), { throwIfNoEntry: false });
+    return st ? `${Math.round(st.mtimeMs).toString(36)}${st.size.toString(36)}` : '0';
+  });
+  const index = fs.statSync(path.join(CLIENT_DIR, 'index.html'));
+  const key = `${index.mtimeMs}|${stamps.join('|')}`;
+  if (page.key !== key) {
+    let html = fs.readFileSync(path.join(CLIENT_DIR, 'index.html'), 'utf8');
+    VERSIONED.forEach((f, i) => { html = html.split(`="${f}"`).join(`="${f}?v=${stamps[i]}"`); });
+    page = { key, html };
+  }
+  return page.html;
+}
+
+function sendPage(_req, res) {
+  res.setHeader('Cache-Control', 'no-cache'); // revalidated with its ETag: a 304 when nothing changed
+  res.type('html').send(renderPage());
+}
+
+app.get(['/', '/index.html'], sendPage);
+app.use(express.static(CLIENT_DIR, {
+  index: false,
   setHeaders: (res, filepath) => {
-    // app.js / styles.css are not fingerprinted, so they must be revalidated or updates never reach the browser
-    if (/\.(html|js|css)$/i.test(filepath)) {
+    if (res.req.query.v) {
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    } else if (/\.(html|js|css)$/i.test(filepath)) {
+      // requested without a stamp: must be revalidated, or updates never reach the browser
       res.setHeader('Cache-Control', 'no-cache');
     } else {
-      res.setHeader('Cache-Control', 'public, max-age=86400, immutable');
+      res.setHeader('Cache-Control', 'public, max-age=604800');
     }
   }
 }));
@@ -99,22 +132,18 @@ app.get('/api/health', (_req, res) => {
 app.use('/api', notFound);
 
 // ─── SPA Fallback ─────────────────────────────────────────────────────────────
-app.get('*', (_req, res) => {
-  res.sendFile(path.join(__dirname, '../client/index.html'));
-});
+app.get('*', sendPage);
 
 // ─── Error Handler (must be last) ────────────────────────────────────────────
 app.use(errorHandler);
 
 // ─── Startup ──────────────────────────────────────────────────────────────────
 async function start() {
-  console.log('\n🚀 Starting Sonic YT Downloader...\n');
+  console.log('\n🚀 Starting Sonic Downloader...\n');
 
   // Ensure yt-dlp binary available (auto-downloads if missing)
-  await ensureBinary();
-
-  // Ensure FFmpeg binaries are available (auto-downloads if missing)
-  await ensureFfmpeg();
+  // (the two checks don't depend on each other, so they run side by side)
+  await Promise.all([ensureBinary(), ensureFfmpeg()]);
 
   server.once('error', (err) => {
     if (err.code === 'EADDRINUSE') {

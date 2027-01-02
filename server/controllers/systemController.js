@@ -4,7 +4,8 @@ const fs = require('fs');
 const path = require('path');
 const db = require('../services/dbService');
 const queue = require('../services/queueService');
-const { DOWNLOAD_DIR, TEMP_DIR } = require('../services/ytdlpService');
+const ytdlp = require('../services/ytdlpService');
+const { DOWNLOAD_DIR, TEMP_DIR } = ytdlp;
 const { exec, execFile } = require('child_process');
 const os = require('os');
 const { isLocalRequest } = require('../middlewares/validator');
@@ -223,4 +224,19 @@ if ([string]::IsNullOrEmpty($result)) {
 }
 
 
-module.exports = { resetSystem, revealFile, promptFolderDialog };
+/** How many sites have a dedicated extractor, and (with ?q=) which of them match a name */
+async function sites(req, res) {
+  try {
+    const all = await ytdlp.listSites();
+    const q = String(req.query.q || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 40);
+    const matches = q.length < 2 ? [] : all
+      .filter(s => s.name.toLowerCase().replace(/[^a-z0-9]/g, '').includes(q))
+      .sort((a, b) => a.name.length - b.name.length)
+      .slice(0, 24);
+    res.json({ success: true, count: all.length, version: await ytdlp.getVersion(), matches });
+  } catch (err) {
+    res.status(500).json({ success: false, error: 'The list of sites could not be read.' });
+  }
+}
+
+module.exports = { resetSystem, revealFile, promptFolderDialog, sites };

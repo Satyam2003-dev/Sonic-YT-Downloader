@@ -105,6 +105,22 @@ try {
   // column already exists
 }
 
+// Safe migration for playlist_item column (position inside a multi-video post that has one URL)
+try {
+  db.exec("ALTER TABLE downloads ADD COLUMN playlist_item INTEGER DEFAULT 0");
+} catch (e) {
+  // column already exists
+}
+
+// Safe migrations for the cut (seconds) and subtitle options
+for (const column of ['clip_start REAL DEFAULT 0', 'clip_end REAL DEFAULT 0', "subs TEXT DEFAULT ''"]) {
+  try {
+    db.exec(`ALTER TABLE downloads ADD COLUMN ${column}`);
+  } catch (e) {
+    // column already exists
+  }
+}
+
 console.log('[DB] SQLite database initialized at:', DB_PATH);
 
 // ─── Downloads ────────────────────────────────────────────────────────────────
@@ -114,11 +130,11 @@ function insertDownload(data) {
     INSERT INTO downloads (
       id, url, title, author, thumbnail, duration, format, quality,
       codec, bitrate, file_type, status, priority,
-      is_playlist, playlist_title, playlist_count, playlist_index, download_path, browser, output_name
+      is_playlist, playlist_title, playlist_count, playlist_index, download_path, browser, output_name, playlist_item
     ) VALUES (
       ?, ?, ?, ?, ?, ?, ?, ?,
       ?, ?, ?, ?, ?,
-      ?, ?, ?, ?, ?, ?, ?
+      ?, ?, ?, ?, ?, ?, ?, ?
     )
   `);
   return stmt.run(
@@ -126,7 +142,7 @@ function insertDownload(data) {
     data.thumbnail || '', data.duration || 0, data.format || 'mp4', data.quality || 'best',
     data.codec || '', data.bitrate || '', data.file_type || 'video', data.status || 'waiting', data.priority || 0,
     data.is_playlist ? 1 : 0, data.playlist_title || '', data.playlist_count || 0, data.playlist_index || 0,
-    data.download_path || '', data.browser || 'none', data.output_name || ''
+    data.download_path || '', data.browser || 'none', data.output_name || '', data.playlist_item || 0
   );
 }
 

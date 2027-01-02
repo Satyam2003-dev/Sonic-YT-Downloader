@@ -1,7 +1,7 @@
 {
   "name": "ytdownload-premium",
   "version": "1.0.0",
-  "description": "Premium Enterprise-Grade YouTube Video & Audio Downloader",
+  "description": "Video and audio downloader for any site yt-dlp supports, with a 3D interface",
   "main": "server/server.js",
   "scripts": {
     "start": "node server/server.js",

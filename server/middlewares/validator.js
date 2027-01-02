@@ -1,51 +1,64 @@
 'use strict';
 
-const ALLOWED_DOMAINS = [
-  'youtube.com',
-  'youtu.be',
-  'www.youtube.com',
-  'm.youtube.com',
-  'music.youtube.com'
-];
+// 'original' keeps the file exactly as the site serves it (no re-encode, no container change)
+// 'compat' is an H.264/AAC MP4 re-encoded for old phones, TVs and players
+const ALLOWED_VIDEO_FORMATS = ['mp4', 'webm', 'mkv', 'mov', 'avi', '3gp', 'compat', 'original'];
+const ALLOWED_AUDIO_FORMATS = ['mp3', 'm4a', 'aac', 'ogg', 'opus', 'wav', 'flac', 'original'];
 
-const ALLOWED_VIDEO_FORMATS = ['mp4', 'webm', 'mkv'];
-const ALLOWED_AUDIO_FORMATS = ['mp3', 'm4a', 'aac', 'opus', 'wav', 'flac'];
+/** Hosts on this computer or the local network (matched on the literal host name; no DNS lookup) */
+function isPrivateHost(hostname) {
+  const h = hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  if (h === 'localhost' || h.endsWith('.localhost') || h.endsWith('.local') || h.endsWith('.internal')) return true;
+  if (/^(127|10|0)\.|^192\.168\.|^169\.254\.|^172\.(1[6-9]|2\d|3[01])\./.test(h)) return true;
+  return h === '::1' || h === '::' || /^f[cd][0-9a-f]{2}:|^fe80:/.test(h) || h.startsWith('::ffff:');
+}
 
 /**
- * Validate and sanitize a YouTube URL
+ * Validate a media page URL. Any public http(s) site is accepted: yt-dlp decides whether it
+ * can extract something. Addresses on the local network are only reachable for the person
+ * sitting at this computer, so the app can't be used to probe someone's LAN from another device.
  */
-function validateUrl(url) {
-  if (!url || typeof url !== 'string') return { valid: false, error: 'URL is required.' };
+function validateUrl(url, { allowPrivate = false } = {}) {
+  if (!url || typeof url !== 'string') return { valid: false, error: 'A link is required.' };
+  const trimmed = url.trim();
+  if (trimmed.length > 4000) return { valid: false, error: 'That link is too long.' };
 
   // Reject URLs with control characters (prevents edge case injections)
-  if (/[\x00-\x1F\x7F]/.test(url)) {
-    return { valid: false, error: 'URL contains invalid characters.' };
+  if (/[\x00-\x1F\x7F]/.test(trimmed)) {
+    return { valid: false, error: 'The link contains invalid characters.' };
   }
 
   let parsed;
   try {
-    parsed = new URL(url.trim());
+    parsed = new URL(trimmed);
   } catch {
-    return { valid: false, error: 'Invalid URL format.' };
+    return { valid: false, error: 'That does not look like a link.' };
   }
 
   if (!['http:', 'https:'].includes(parsed.protocol)) {
-    return { valid: false, error: 'Only HTTP/HTTPS URLs are allowed.' };
+    return { valid: false, error: 'Only http and https links are supported.' };
+  }
+  if (!parsed.hostname) return { valid: false, error: 'That does not look like a link.' };
+  if (!allowPrivate && isPrivateHost(parsed.hostname)) {
+    return { valid: false, error: 'Local network addresses can only be used on the computer running the app.' };
   }
 
-  const isYouTube = ALLOWED_DOMAINS.some(d => parsed.hostname === d || parsed.hostname.endsWith(`.${d}`));
-
-  if (!isYouTube) {
-    return { valid: false, error: 'Only YouTube URLs are supported.' };
-  }
-
-  return { valid: true, url: url.trim() };
+  // The normalized form, so a leading "-" can never be read as a yt-dlp option
+  return { valid: true, url: parsed.href };
 }
 
 /**
  * Validate format selection
  */
 function validateFormat(format, fileType) {
+  if (fileType === 'text') {
+    // Subtitles with timings (.srt) or a plain-text transcript (.txt)
+    return ['srt', 'txt'].includes(format) ? { valid: true } : { valid: false, error: 'Unsupported text format.' };
+  }
+  if (fileType === 'file') {
+    // A plain file keeps its own extension
+    return /^[a-z0-9]{1,8}$/.test(format) ? { valid: true } : { valid: false, error: 'Unsupported file type.' };
+  }
   if (fileType === 'audio') {
     if (!ALLOWED_AUDIO_FORMATS.includes(format)) {
       return { valid: false, error: `Unsupported audio format. Allowed: ${ALLOWED_AUDIO_FORMATS.join(', ')}` };
@@ -63,7 +76,7 @@ function validateFormat(format, fileType) {
  */
 function urlValidationMiddleware(req, res, next) {
   const url = req.body?.url || req.query?.url;
-  const result = validateUrl(url);
+  const result = validateUrl(url, { allowPrivate: isLocalRequest(req) });
 
   if (!result.valid) {
     return res.status(400).json({ success: false, error: result.error });
@@ -73,8 +86,9 @@ function urlValidationMiddleware(req, res, next) {
   next();
 }
 
-// 'best', a height cap such as 'h1080', or a yt-dlp format id such as '137' or '251-drc'
-const QUALITY_RE = /^[A-Za-z0-9_-]{1,32}$/;
+// 'best', 'original', a height cap such as 'h1080', or one yt-dlp format id such as '137',
+// 'hls-1080p' or 'dash-video=2500000'. Never the selector syntax (+ / [ ] ,).
+const QUALITY_RE = /^[A-Za-z0-9][\w.=:@-]{0,79}$/;
 const BROWSERS = ['none', 'chrome', 'safari', 'firefox', 'edge', 'brave', 'chromium', 'opera', 'vivaldi'];
 
 function cleanBrowser(browser) {
@@ -101,4 +115,4 @@ function sameOriginOnly(allowedOrigins) {
   };
 }
 
-module.exports = { QUALITY_RE, cleanBrowser, isLocalRequest, sameOriginOnly, validateUrl, validateFormat, urlValidationMiddleware };
+module.exports = { isPrivateHost, QUALITY_RE, cleanBrowser, isLocalRequest, sameOriginOnly, validateUrl, validateFormat, urlValidationMiddleware };
